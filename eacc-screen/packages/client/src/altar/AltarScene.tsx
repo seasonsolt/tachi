@@ -2,6 +2,7 @@ import { useRef, useMemo, useEffect, useState } from 'react';
 import { useStore } from '../stores/store';
 import { useTokenData } from '../hooks/useTokenData';
 import { THEMES, formatTokenCount } from '@eacc/shared';
+import type { MilestoneEffect } from '@eacc/shared';
 import { LaughingMan } from './LaughingMan';
 import { OrigamiUnicorn } from './OrigamiUnicorn';
 import { VoidMonolith } from './VoidMonolith';
@@ -132,42 +133,59 @@ function MatrixRain() {
 // CSS-based particle system — works everywhere, no WebGL needed
 function CSSParticles() {
   const theme = useStore((s) => s.theme);
+  const milestone = useStore((s) => s.milestone);
   const { tokensPerSecond, hasData } = useTokenData();
+  const [burstActive, setBurstActive] = useState(false);
   const t = THEMES[theme];
-  const count = hasData ? Math.min(40 + Math.floor(tokensPerSecond / 5), 120) : 25;
+
+  useEffect(() => {
+    if (milestone?.effect === 'particle_burst' || milestone?.effect === 'unlock_eternal') {
+      setBurstActive(true);
+      const timer = setTimeout(() => setBurstActive(false), 5000);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [milestone]);
+
+  const baseCount = hasData ? Math.min(40 + Math.floor(tokensPerSecond / 5), 120) : 25;
+  const count = burstActive ? Math.min(baseCount * 2, 180) : baseCount;
 
   const particles = useMemo(() => {
-    return Array.from({ length: 120 }, (_, i) => {
+    return Array.from({ length: 180 }, (_, i) => {
       const duration = 3 + Math.random() * 5;
       const delay = Math.random() * duration;
-      const x = 30 + Math.random() * 40; // 30-70% horizontal
+      const x = 25 + Math.random() * 50; // 25-75% horizontal
       const size = 2 + Math.random() * 4;
-      const drift = (Math.random() - 0.5) * 20;
+      const drift = (Math.random() - 0.5) * 24;
       return { id: i, duration, delay, x, size, drift };
     });
   }, []);
 
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-      {particles.slice(0, count).map((p) => (
-        <div
-          key={p.id}
-          className="fire-particle"
-          style={{
-            position: 'absolute',
-            left: `${p.x}%`,
-            bottom: '15%',
-            width: p.size,
-            height: p.size,
-            borderRadius: '50%',
-            background: t.fireCore,
-            boxShadow: `0 0 ${p.size * 2}px ${t.fireCore}, 0 0 ${p.size * 4}px ${t.fireEdge}`,
-            animation: `particleRise ${p.duration}s ease-out ${p.delay}s infinite`,
-            opacity: 0,
-            ['--drift' as string]: `${p.drift}px`,
-          }}
-        />
-      ))}
+      {particles.slice(0, count).map((p) => {
+        const effectiveDuration = burstActive ? p.duration * 0.65 : p.duration;
+        const coreColor = burstActive ? t.particleColor : t.fireCore;
+        return (
+          <div
+            key={p.id}
+            className="fire-particle"
+            style={{
+              position: 'absolute',
+              left: `${p.x}%`,
+              bottom: '15%',
+              width: burstActive ? p.size * 1.15 : p.size,
+              height: burstActive ? p.size * 1.15 : p.size,
+              borderRadius: '50%',
+              background: coreColor,
+              boxShadow: `0 0 ${p.size * 2}px ${coreColor}, 0 0 ${p.size * 4}px ${t.fireEdge}`,
+              animation: `particleRise ${effectiveDuration}s ease-out ${p.delay}s infinite`,
+              opacity: 0,
+              ['--drift' as string]: `${p.drift}px`,
+            }}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -200,6 +218,10 @@ function TokenHero() {
     heroBackground = 'radial-gradient(ellipse, rgba(255,255,255,0.84) 0%, rgba(224,224,218,0.74) 28%, rgba(188,188,182,0.2) 56%, transparent 76%)';
   }
 
+  const milestonePulse = milestone?.effect === 'color_pulse'
+    || milestone?.effect === 'theme_shift'
+    || milestone?.effect === 'unlock_eternal';
+
   return (
     <div style={heroStyles.container}>
       <div
@@ -221,10 +243,12 @@ function TokenHero() {
           fontFamily: t.dataFont,
           fontSize: isWide ? 96 : 72,
           fontWeight: isMatrix ? 400 : 300,
-          color: isMatrix ? '#ffffff' : t.textPrimary,
+          color: isMatrix ? '#ffffff' : (milestonePulse ? t.fireCore : t.textPrimary),
           textShadow: isMatrix
             ? '0 0 20px #00ff41, 0 0 40px #00ff41, 0 0 80px rgba(0,255,65,0.5)'
-            : `0 0 24px ${t.accentGlow}, 0 0 56px ${t.accentGlow}`,
+            : milestonePulse
+              ? `0 0 32px ${t.fireCore}, 0 0 72px ${t.accentGlow}`
+              : `0 0 24px ${t.accentGlow}, 0 0 56px ${t.accentGlow}`,
           lineHeight: 1,
           transition: 'color 1s ease, text-shadow 1s ease',
           letterSpacing: '-0.02em',
@@ -272,15 +296,55 @@ function GlowOverlay() {
   const milestone = useStore((s) => s.milestone);
   const theme = useStore((s) => s.theme);
   const t = THEMES[theme];
-  const [glowing, setGlowing] = useState(false);
+  const [activeEffect, setActiveEffect] = useState<MilestoneEffect | null>(null);
 
   useEffect(() => {
-    if (milestone && (milestone.effect === 'screen_glow' || milestone.effect === 'flash')) {
-      setGlowing(true);
-      const timer = setTimeout(() => setGlowing(false), 2000);
-      return () => clearTimeout(timer);
-    }
+    if (!milestone) return undefined;
+    setActiveEffect(milestone.effect);
+    const durations: Record<MilestoneEffect, number> = {
+      flash: 1100,
+      color_pulse: 3500,
+      particle_burst: 4500,
+      screen_glow: 2600,
+      theme_shift: 3500,
+      unlock_eternal: 6000,
+    };
+    const timer = setTimeout(() => setActiveEffect(null), durations[milestone.effect]);
+    return () => clearTimeout(timer);
   }, [milestone]);
+
+  let background = `radial-gradient(ellipse at 50% 55%, ${t.accentGlow} 0%, transparent 60%)`;
+  let opacity = 0.25;
+  let filter: string | undefined;
+
+  switch (activeEffect) {
+    case 'flash':
+      background = `radial-gradient(ellipse at 50% 50%, ${t.fireCore} 0%, ${t.accentGlow} 38%, transparent 72%)`;
+      opacity = 0.9;
+      break;
+    case 'color_pulse':
+      background = `radial-gradient(ellipse at 50% 52%, ${t.fireCore} 0%, ${t.fireEdge} 32%, transparent 68%)`;
+      opacity = 0.68;
+      break;
+    case 'particle_burst':
+      background = `radial-gradient(ellipse at 50% 68%, ${t.fireEdge} 0%, ${t.accentGlow} 35%, transparent 68%)`;
+      opacity = 0.55;
+      break;
+    case 'screen_glow':
+      opacity = 0.8;
+      break;
+    case 'theme_shift':
+      background = `radial-gradient(ellipse at 50% 50%, ${t.fireEdge} 0%, ${t.accentGlow} 48%, transparent 80%)`;
+      opacity = 0.62;
+      filter = 'hue-rotate(18deg)';
+      break;
+    case 'unlock_eternal':
+      background = `radial-gradient(circle at 50% 48%, ${t.fireCore} 0%, ${t.fireEdge} 26%, ${t.accentGlow} 52%, transparent 78%)`;
+      opacity = 0.86;
+      break;
+    case null:
+      break;
+  }
 
   return (
     <div
@@ -288,9 +352,10 @@ function GlowOverlay() {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        background: `radial-gradient(ellipse at 50% 55%, ${t.accentGlow} 0%, transparent 60%)`,
-        opacity: glowing ? 0.8 : 0.25,
-        transition: 'opacity 2s ease',
+        background,
+        opacity,
+        filter,
+        transition: activeEffect === 'flash' ? 'opacity 0.5s ease' : 'opacity 1.8s ease, filter 1.8s ease',
         zIndex: 1,
       }}
     />

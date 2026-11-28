@@ -19,6 +19,14 @@ struct CodingSession: Identifiable, Sendable {
     // Pid from that registration; lets the launcher activate the exact app
     // (Claude desktop, iTerm, ...) that owns the session.
     var ownerPid: Int32? = nil
+    // Semantic blocker detection (approval, clarifying question, repeated errors)
+    // and concise current-action summary for Active Sentinel mode.
+    var attention: SessionAttentionReason = .none
+    var liveStatusLine: String? = nil
+
+    var needsAttention: Bool {
+        attention != .none && status != .completed
+    }
 
     var projectName: String {
         let name = (projectPath as NSString).lastPathComponent
@@ -48,6 +56,7 @@ struct CodingSession: Identifiable, Sendable {
             || normalized == "claude code"
             || normalized == "claude design"
             || normalized == "opencode"
+            || normalized == "antigravity"
         {
             return false
         }
@@ -66,6 +75,7 @@ struct SessionScanBreakdown: Sendable {
     let codexCacheHits: Int
     let codexFileListCacheHits: Int
     let openCodeCacheHits: Int
+    let antigravityCacheHits: Int
 
     var claudeDuration: TimeInterval {
         providerDurations["claude-code"] ?? 0
@@ -81,6 +91,10 @@ struct SessionScanBreakdown: Sendable {
 
     var openCodeDuration: TimeInterval {
         providerDurations["opencode"] ?? 0
+    }
+
+    var antigravityDuration: TimeInterval {
+        providerDurations["antigravity"] ?? 0
     }
 
     var totalDuration: TimeInterval {
@@ -103,8 +117,32 @@ struct SessionScanBreakdown: Sendable {
         sessions.filter { $0.tool == .openCode }.count
     }
 
+    var antigravityCount: Int {
+        sessions.filter { $0.tool == .antigravity }.count
+    }
+
     var pencilCount: Int {
         sessions.filter { $0.tool == .pencil }.count
+    }
+}
+
+enum SessionAttentionReason: String, Codable, Sendable, Equatable {
+    case none
+    case approvalNeeded = "approval_needed"
+    case questionAsked = "question_asked"
+    case errorLoop = "error_loop"
+
+    var badge: String {
+        switch self {
+        case .none: return ""
+        case .approvalNeeded: return "APPROVAL"
+        case .questionAsked: return "QUESTION"
+        case .errorLoop: return "ERROR LOOP"
+        }
+    }
+
+    var wireName: String? {
+        self == .none ? nil : rawValue
     }
 }
 
@@ -113,6 +151,7 @@ enum CodingTool: String, Sendable, Equatable {
     case claudeDesign = "Claude Design"
     case codex = "Codex"
     case openCode = "OpenCode"
+    case antigravity = "Antigravity"
     case pencil = "Pencil"
 
     var icon: String {
@@ -121,6 +160,7 @@ enum CodingTool: String, Sendable, Equatable {
         case .claudeDesign: return "paintpalette"
         case .codex: return "cube.transparent"
         case .openCode: return "terminal"
+        case .antigravity: return "sparkles"
         case .pencil: return "pencil.and.outline"
         }
     }
@@ -131,6 +171,7 @@ enum CodingTool: String, Sendable, Equatable {
         case .claudeDesign: return "claude_design"
         case .codex: return "codex"
         case .openCode: return "open_code"
+        case .antigravity: return "antigravity"
         case .pencil: return "pencil"
         }
     }
@@ -235,6 +276,7 @@ final class SessionMonitor {
         ClaudeDesignSessionProvider(),
         CodexSessionProvider(),
         OpenCodeSessionProvider(),
+        AntigravitySessionProvider(),
         PencilSessionProvider()
     ])) {
         self.registry = registry
@@ -252,6 +294,7 @@ final class SessionMonitor {
 
         var sessions = scans.flatMap(\.result.sessions)
         sessions.sort { lhs, rhs in
+            if lhs.needsAttention != rhs.needsAttention { return lhs.needsAttention }
             if lhs.pulse != rhs.pulse { return lhs.pulse.rawValue > rhs.pulse.rawValue }
             return lhs.lastActivity > rhs.lastActivity
         }
@@ -261,7 +304,8 @@ final class SessionMonitor {
             providerDurations: Dictionary(uniqueKeysWithValues: scans.map { ($0.provider.id, $0.duration) }),
             codexCacheHits: scans.reduce(0) { $0 + ($1.result.cacheHits["codex"] ?? 0) },
             codexFileListCacheHits: scans.reduce(0) { $0 + ($1.result.cacheHits["codex-file-list"] ?? 0) },
-            openCodeCacheHits: scans.reduce(0) { $0 + ($1.result.cacheHits["opencode"] ?? 0) }
+            openCodeCacheHits: scans.reduce(0) { $0 + ($1.result.cacheHits["opencode"] ?? 0) },
+            antigravityCacheHits: scans.reduce(0) { $0 + ($1.result.cacheHits["antigravity"] ?? 0) }
         )
     }
 

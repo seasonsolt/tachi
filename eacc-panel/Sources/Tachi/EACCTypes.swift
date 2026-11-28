@@ -51,6 +51,8 @@ struct EACCSessionInfo: Codable {
     let lastActivityAt: Int?
     let taskTitle: String?
     let taskSummary: String?
+    let attention: String?
+    let liveStatusLine: String?
 }
 
 extension EACCSessionInfo {
@@ -66,7 +68,9 @@ extension EACCSessionInfo {
             signal: session.signal.wireName,
             lastActivityAt: Int(session.lastActivity.timeIntervalSince1970 * 1000),
             taskTitle: session.taskTitle,
-            taskSummary: session.taskSummary
+            taskSummary: session.taskSummary,
+            attention: session.attention.wireName,
+            liveStatusLine: session.liveStatusLine
         )
     }
 }
@@ -87,6 +91,7 @@ enum EACCWSMessage {
     case connected([String])
     case milestone(EACCMilestone)
     case themeChange(String)
+    case focusState(EACCFocusState)
     case error(source: String, message: String)
 
     func jsonData() -> Data? {
@@ -114,6 +119,9 @@ extension EACCWSMessage: Encodable {
         case .themeChange(let theme):
             try container.encode("theme_change", forKey: .type)
             try container.encode(theme, forKey: .theme)
+        case .focusState(let focus):
+            try container.encode("focus_state", forKey: .type)
+            try container.encode(focus, forKey: .focus)
         case .error(let source, let message):
             try container.encode("error", forKey: .type)
             try container.encode(source, forKey: .source)
@@ -122,6 +130,6 @@ extension EACCWSMessage: Encodable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case type, data, sessions, sources, milestone, source, message, theme
+        case type, data, sessions, sources, milestone, source, message, theme, focus
     }
 }

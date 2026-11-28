@@ -46,6 +46,66 @@ struct ClaudeUsageSnapshot: Sendable, Equatable {
         self.week = week
         self.month = month
     }
+
+    /// Convert transcript-derived usage into wire-compatible EACCSourceData
+    /// so EACCBridge broadcasts the exact same numbers shown in the menu bar.
+    func asEACCSourceData(now: Date = Date()) -> EACCSourceData {
+        let inputTokens = month.models.reduce(0) {
+            $0 + $1.inputTokens + $1.cacheCreationTokens + $1.cacheReadTokens
+        }
+        let outputTokens = month.models.reduce(0) { $0 + $1.outputTokens }
+        return EACCSourceData(
+            connected: month.totalTokens > 0 || !month.models.isEmpty,
+            totalTokens: month.totalTokens,
+            todayTokens: today.totalTokens,
+            monthTokens: month.totalTokens,
+            costUSD: month.costUSD,
+            todayCostUSD: today.costUSD,
+            monthCostUSD: month.costUSD,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            lastUpdated: Int(now.timeIntervalSince1970 * 1000)
+        )
+    }
+}
+
+/// Thread-safe file-level cache keyed by path → (mtime, size, parsed entries).
+/// Unchanged historical transcripts are reused in O(1) instead of reparsed every 60s.
+final class ClaudeUsageFileCache: @unchecked Sendable {
+    private struct CachedFile {
+        let modified: Date
+        let size: UInt64
+        let entries: [ClaudeUsageEntry]
+    }
+
+    private let lock = NSLock()
+    private var files: [String: CachedFile] = [:]
+    private(set) var lastScanCacheHits: Int = 0
+    private(set) var lastScanCacheMisses: Int = 0
+
+    func cachedEntries(for path: String, modified: Date, size: UInt64) -> [ClaudeUsageEntry]? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let cached = files[path],
+              cached.modified == modified,
+              cached.size == size
+        else { return nil }
+        return cached.entries
+    }
+
+    func store(entries: [ClaudeUsageEntry], for path: String, modified: Date, size: UInt64) {
+        lock.lock()
+        defer { lock.unlock() }
+        files[path] = CachedFile(modified: modified, size: size, entries: entries)
+    }
+
+    func prune(retaining activePaths: Set<String>, hits: Int, misses: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        files = files.filter { activePaths.contains($0.key) }
+        lastScanCacheHits = hits
+        lastScanCacheMisses = misses
+    }
 }
 
 /// A single deduped assistant message's usage, extracted from a transcript line.
@@ -185,40 +245,66 @@ enum ClaudeUsageAggregator {
 
     /// Enumerate *.jsonl under `projectsDir` recursively, skipping files not
     /// modified within the last 31 days, and extract usage entries. Malformed
-    /// lines/files are ignored silently.
-    static func scan(projectsDir: String, now: Date) -> [ClaudeUsageEntry] {
+    /// lines/files are ignored silently. When `cache` is provided, unchanged
+    /// files (matching mtime + size) are reused without re-reading disk.
+    static func scan(
+        projectsDir: String,
+        now: Date,
+        cache: ClaudeUsageFileCache? = nil
+    ) -> [ClaudeUsageEntry] {
         let fileManager = FileManager.default
         let root = URL(fileURLWithPath: projectsDir, isDirectory: true)
         guard let enumerator = fileManager.enumerator(
             at: root,
-            includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
+            includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey],
             options: [.skipsHiddenFiles]
         ) else { return [] }
 
         let monthCutoff = now.addingTimeInterval(-31 * 86_400)
         var entries: [ClaudeUsageEntry] = []
+        var activePaths = Set<String>()
+        var hits = 0
+        var misses = 0
 
         for case let url as URL in enumerator {
             guard url.pathExtension == "jsonl" else { continue }
 
-            // Perf: skip transcripts untouched for more than a month.
-            if let values = try? url.resourceValues(forKeys: [.contentModificationDateKey]),
-               let modified = values.contentModificationDate,
-               modified < monthCutoff {
+            let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+            let modified = values?.contentModificationDate
+            if let modified, modified < monthCutoff {
                 continue
             }
 
-            entries.append(contentsOf: parseFile(at: url))
+            let path = url.path
+            activePaths.insert(path)
+            let size = UInt64(max(0, values?.fileSize ?? 0))
+
+            if let cache, let modified,
+               let cached = cache.cachedEntries(for: path, modified: modified, size: size)
+            {
+                hits += 1
+                entries.append(contentsOf: cached)
+                continue
+            }
+
+            misses += 1
+            let parsed = parseFile(at: url)
+            if let cache, let modified {
+                cache.store(entries: parsed, for: path, modified: modified, size: size)
+            }
+            entries.append(contentsOf: parsed)
         }
 
+        cache?.prune(retaining: activePaths, hits: hits, misses: misses)
         return entries
     }
 
     static func snapshot(
         projectsDir: String = NSHomeDirectory() + "/.claude/projects",
-        now: Date = Date()
+        now: Date = Date(),
+        cache: ClaudeUsageFileCache? = nil
     ) -> ClaudeUsageSnapshot {
-        aggregate(entries: scan(projectsDir: projectsDir, now: now), now: now)
+        aggregate(entries: scan(projectsDir: projectsDir, now: now, cache: cache), now: now)
     }
 
     private static func parseFile(at url: URL) -> [ClaudeUsageEntry] {
@@ -289,6 +375,7 @@ final class ClaudeUsageMonitor: @unchecked Sendable {
     private let projectsDir: String
     private let interval: TimeInterval
     private let queue = DispatchQueue(label: "claude.usage.monitor", qos: .utility)
+    private let cache = ClaudeUsageFileCache()
     private var timer: DispatchSourceTimer?
 
     var onUpdate: ((ClaudeUsageSnapshot) -> Void)?
@@ -323,7 +410,7 @@ final class ClaudeUsageMonitor: @unchecked Sendable {
     func refresh() {
         queue.async { [weak self] in
             guard let self else { return }
-            let snapshot = ClaudeUsageAggregator.snapshot(projectsDir: self.projectsDir)
+            let snapshot = ClaudeUsageAggregator.snapshot(projectsDir: self.projectsDir, cache: self.cache)
             DispatchQueue.main.async { [weak self] in
                 self?.onUpdate?(snapshot)
             }

@@ -72,7 +72,17 @@ export function useWebSocket() {
     ws.onmessage = (event) => {
       try {
         const msg: WSMessage = JSON.parse(event.data);
-        const { setTokenData, setMilestone, setSessions, setTheme, setMarketState } = useStore.getState();
+        const {
+          setTokenData,
+          setMilestone,
+          setSessions,
+          setTheme,
+          setMarketState,
+          setFocusDurationMinutes,
+          setFocusRemainingSeconds,
+          setFocusRunning,
+          setFocusCompletedAt,
+        } = useStore.getState();
         switch (msg.type) {
           case 'token_update': {
             setTokenData(msg.data);
@@ -94,6 +104,14 @@ export function useWebSocket() {
             break;
           case 'theme_change':
             setTheme(msg.theme);
+            break;
+          case 'focus_state':
+            setFocusDurationMinutes(msg.focus.durationMinutes);
+            setFocusRemainingSeconds(msg.focus.remainingSeconds);
+            setFocusRunning(msg.focus.running);
+            if (msg.focus.running) {
+              setFocusCompletedAt(null);
+            }
             break;
           case 'market_state':
             setMarketState(msg.market);

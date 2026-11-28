@@ -179,8 +179,22 @@ final class CodexResetCreditsClient: @unchecked Sendable {
     static let shared = CodexResetCreditsClient()
 
     private let endpoint = URL(string: "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits")!
+    private let lock = NSLock()
+    private var cached: (response: CodexResetCreditsResponse, fetchedAt: Date)?
+    private var lastFailureAt: Date?
 
-    func fetch(timeout: TimeInterval = 10) async -> CodexResetCreditsResponse? {
+    func fetch(
+        force: Bool = false,
+        maxAge: TimeInterval = 180,
+        failureBackoff: TimeInterval = 60,
+        timeout: TimeInterval = 10
+    ) async -> CodexResetCreditsResponse? {
+        guard TachiPreferences.shared.allowCodexRemoteCredits else { return nil }
+
+        if !force, let cachedOrBackedOff = cachedOrBackedOffResponse(maxAge: maxAge, failureBackoff: failureBackoff) {
+            return cachedOrBackedOff.value
+        }
+
         guard let context = loadAuthContext() else { return nil }
 
         var request = URLRequest(url: endpoint)
@@ -198,12 +212,51 @@ final class CodexResetCreditsClient: @unchecked Sendable {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse,
                   (200..<300).contains(httpResponse.statusCode),
-                  !data.isEmpty
-            else { return nil }
-            return CodexResetCreditsResponse.fromJSONData(data)
+                  !data.isEmpty,
+                  let parsed = CodexResetCreditsResponse.fromJSONData(data)
+            else {
+                recordFailure()
+                return cachedSnapshot()
+            }
+            storeCached(parsed)
+            return parsed
         } catch {
+            recordFailure()
+            return cachedSnapshot()
+        }
+    }
+
+    private func cachedOrBackedOffResponse(
+        maxAge: TimeInterval,
+        failureBackoff: TimeInterval
+    ) -> (hit: Bool, value: CodexResetCreditsResponse?)? {
+        let now = Date()
+        return lock.withLock {
+            if let cached, now.timeIntervalSince(cached.fetchedAt) < maxAge {
+                return (true, cached.response)
+            }
+            if let lastFailureAt, now.timeIntervalSince(lastFailureAt) < failureBackoff {
+                return (true, cached?.response)
+            }
             return nil
         }
+    }
+
+    private func storeCached(_ parsed: CodexResetCreditsResponse) {
+        lock.withLock {
+            cached = (parsed, Date())
+            lastFailureAt = nil
+        }
+    }
+
+    private func recordFailure() {
+        lock.withLock {
+            lastFailureAt = Date()
+        }
+    }
+
+    private func cachedSnapshot() -> CodexResetCreditsResponse? {
+        lock.withLock { cached?.response }
     }
 
     private func loadAuthContext() -> (accessToken: String, accountId: String?)? {
@@ -235,10 +288,10 @@ final class CodexAppServerRateLimitClient: @unchecked Sendable {
     private let lock = NSLock()
     private var cached: (snapshot: CodexRateLimitSnapshot, fetchedAt: Date)?
 
-    func fetchCached(maxAge: TimeInterval = 60, timeout: TimeInterval = 10) -> CodexRateLimitSnapshot? {
+    func fetchCached(maxAge: TimeInterval = 60, timeout: TimeInterval = 10, force: Bool = false) -> CodexRateLimitSnapshot? {
         let now = Date()
         lock.lock()
-        if let cached, now.timeIntervalSince(cached.fetchedAt) < maxAge {
+        if !force, let cached, now.timeIntervalSince(cached.fetchedAt) < maxAge {
             lock.unlock()
             return cached.snapshot
         }

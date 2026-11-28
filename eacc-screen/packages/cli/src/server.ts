@@ -52,11 +52,14 @@ function emptySource(): SourceData {
   };
 }
 
-function buildTokenData(sources: {
-  claudeCode: SourceData;
-  anthropicApi: SourceData;
-  openaiApi: SourceData;
-}): TokenData {
+function buildTokenData(
+  sources: {
+    claudeCode: SourceData;
+    anthropicApi: SourceData;
+    openaiApi: SourceData;
+  },
+  tokensPerSecond = 0,
+): TokenData {
   const all = [sources.claudeCode, sources.anthropicApi, sources.openaiApi];
   return {
     totalTokens: all.reduce((s, d) => s + d.totalTokens, 0),
@@ -65,7 +68,7 @@ function buildTokenData(sources: {
     todayCostUSD: all.reduce((s, d) => s + d.todayCostUSD, 0),
     monthTokens: all.reduce((s, d) => s + d.monthTokens, 0),
     monthCostUSD: all.reduce((s, d) => s + d.monthCostUSD, 0),
-    tokensPerSecond: 0,
+    tokensPerSecond,
     sources,
     lastUpdated: Date.now(),
   };
@@ -154,6 +157,20 @@ export function startServer(port: number, options?: StartServerOptions): { close
   let currentTheme: ThemeName = readThemeFile() || 'cyber';
   let previousTotalTokens = 0;
   let lastMilestoneThreshold = 0;
+  const tokenRateSamples: Array<{ timeMs: number; totalTokens: number }> = [];
+
+  function computeTokensPerSecond(totalTokens: number, nowMs = Date.now()): number {
+    tokenRateSamples.push({ timeMs: nowMs, totalTokens });
+    while (tokenRateSamples.length > 0 && nowMs - tokenRateSamples[0].timeMs > 60_000) {
+      tokenRateSamples.shift();
+    }
+    if (tokenRateSamples.length < 2) return 0;
+    const oldest = tokenRateSamples[0];
+    const newest = tokenRateSamples[tokenRateSamples.length - 1];
+    const dtSec = (newest.timeMs - oldest.timeMs) / 1000;
+    const delta = newest.totalTokens - oldest.totalTokens;
+    return dtSec >= 1 && delta > 0 ? delta / dtSec : 0;
+  }
 
   const browserWss = new WebSocketServer({ noServer: true });
   const marketAgentWss = new WebSocketServer({ noServer: true });
@@ -203,7 +220,9 @@ export function startServer(port: number, options?: StartServerOptions): { close
     flushPending = true;
     queueMicrotask(() => {
       flushPending = false;
-      const data = buildTokenData(sources);
+      const preliminary = buildTokenData(sources);
+      const rate = computeTokensPerSecond(preliminary.totalTokens);
+      const data = buildTokenData(sources, rate);
       const milestone = getMilestone(data.totalTokens);
       if (milestone && milestone.threshold > lastMilestoneThreshold && data.totalTokens > previousTotalTokens) {
         lastMilestoneThreshold = milestone.threshold;
