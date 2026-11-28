@@ -60,6 +60,8 @@ function sessionToolLabel(tool?: SessionTool): string | null {
       return 'CODEX';
     case 'open_code':
       return 'OPEN';
+    case 'antigravity':
+      return 'AGY';
     case 'pencil':
       return 'PENCIL';
     default:
@@ -101,7 +103,9 @@ function looksLikeOnlyAPath(text: string): boolean {
 }
 
 function taskLabelForSession(session: SessionInfo): string | undefined {
-  return compactTaskText(session.taskSummary) ?? compactTaskText(session.taskTitle);
+  return compactTaskText(session.liveStatusLine)
+    ?? compactTaskText(session.taskSummary)
+    ?? compactTaskText(session.taskTitle);
 }
 
 export function Sessions() {

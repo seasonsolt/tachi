@@ -67,11 +67,10 @@ export function App() {
   const controlProfile = ALTAR_CONTROL_PROFILES[theme];
   const hasMarketSignals = Boolean(
     marketState && (
-      marketState.listings.length > 0
+      marketState.serverMode === 'hub'
+      || marketState.serverMode === 'seller'
+      || marketState.listings.length > 0
       || marketState.seller
-      || marketState.serverMode !== 'standalone'
-      || marketState.operatorControlsAvailable
-      || marketState.blacklist.length > 0
     )
   );
   const showMarketControl = hasMarketSignals || marketOpen;

@@ -1,13 +1,15 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
-private let desktopAuroraTeal = Color(red: 45.0 / 255.0, green: 212.0 / 255.0, blue: 191.0 / 255.0)
+private let desktopAuroraTeal = Color(red: 52.0 / 255.0, green: 211.0 / 255.0, blue: 153.0 / 255.0)
 private let desktopAuroraAmber = Color(red: 245.0 / 255.0, green: 158.0 / 255.0, blue: 11.0 / 255.0)
+private let desktopAuroraRed = Color(red: 248.0 / 255.0, green: 113.0 / 255.0, blue: 113.0 / 255.0)
 
-// Behind-window vibrancy: blurs the actual desktop content underneath the
-// panel, which SwiftUI materials (within-window blending) cannot do.
+// Behind-window vibrancy: subtle macOS glass layer paired with an opaque-enough
+// obsidian tint so text stays razor-sharp over both bright white and dark apps.
 private struct GlassBackdrop: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .hudWindow
+    var material: NSVisualEffectView.Material = .underWindowBackground
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
@@ -22,128 +24,29 @@ private struct GlassBackdrop: NSViewRepresentable {
     }
 }
 
-// Bubble body and speech tail traced as one outline so the border never
-// crosses the tail — the seam a separate diamond overlay always shows.
-// The bottom `tailDepth` strip of the frame is reserved for the tail.
-private struct TaskBubbleShape: Shape {
-    var cornerRadius: CGFloat = 22
-    var tailCenterX: CGFloat = 53
-    var tailHalfWidth: CGFloat = 12
-    var tailDepth: CGFloat = 12
-
-    func path(in rect: CGRect) -> Path {
-        let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - tailDepth)
-        let r = min(cornerRadius, min(body.width, body.height) / 2)
-        var p = Path()
-        p.move(to: CGPoint(x: body.minX + r, y: body.minY))
-        p.addLine(to: CGPoint(x: body.maxX - r, y: body.minY))
-        p.addArc(center: CGPoint(x: body.maxX - r, y: body.minY + r), radius: r,
-                 startAngle: .degrees(-90), endAngle: .degrees(0), clockwise: false)
-        p.addLine(to: CGPoint(x: body.maxX, y: body.maxY - r))
-        p.addArc(center: CGPoint(x: body.maxX - r, y: body.maxY - r), radius: r,
-                 startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
-        p.addLine(to: CGPoint(x: tailCenterX + tailHalfWidth, y: body.maxY))
-        p.addLine(to: CGPoint(x: tailCenterX, y: body.maxY + tailDepth))
-        p.addLine(to: CGPoint(x: tailCenterX - tailHalfWidth, y: body.maxY))
-        p.addLine(to: CGPoint(x: body.minX + r, y: body.maxY))
-        p.addArc(center: CGPoint(x: body.minX + r, y: body.maxY - r), radius: r,
-                 startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-        p.addLine(to: CGPoint(x: body.minX, y: body.minY + r))
-        p.addArc(center: CGPoint(x: body.minX + r, y: body.minY + r), radius: r,
-                 startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-        p.closeSubpath()
-        return p
-    }
-}
-
-// Per-theme bubble treatment from the design mockup: Aurora glass (3A),
-// Matrix CRT (4B), Odyssey white room (5B). Amber follows the Aurora look.
 private struct BubbleSkinStyle {
-    var cornerRadius: CGFloat = 22
+    var cornerRadius: CGFloat = 16
     var isOpaque = false
-    var headerUppercase = false
-    var headerTracking: CGFloat = 0
     var monolithMarker = false
     var matrixEffects = false
 
     static func forTheme(_ theme: EACCThemeName) -> BubbleSkinStyle {
         switch theme {
         case .matrix:
-            return BubbleSkinStyle(cornerRadius: 16, matrixEffects: true)
+            return BubbleSkinStyle(cornerRadius: 14, matrixEffects: true)
         case .voidTheme:
-            return BubbleSkinStyle(
-                cornerRadius: 14,
-                isOpaque: true,
-                headerUppercase: true,
-                headerTracking: 2.5,
-                monolithMarker: true
-            )
+            return BubbleSkinStyle(cornerRadius: 14, isOpaque: true, monolithMarker: true)
         case .cyber, .amber:
             return BubbleSkinStyle()
         }
     }
 }
 
-// The 5B header mark: a tiny monolith slab instead of a pulse dot.
 private struct MonolithMarker: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 1, style: .continuous)
-            .fill(Color(white: 0.07))
-            .frame(width: 7, height: 15)
-            .background(
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(Color.black.opacity(0.05))
-                    .padding(-3)
-            )
-    }
-}
-
-private struct BlinkingCursor: View {
-    let color: Color
-    let fontSize: CGFloat
-    let fontName: String
-
-    @State private var isOn = false
-
-    var body: some View {
-        Text("_")
-            .font(.custom(fontName, size: fontSize).weight(.bold))
-            .foregroundStyle(color)
-            .opacity(isOn ? 1 : 0.15)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) {
-                    isOn = true
-                }
-            }
-    }
-}
-
-private struct DesktopPulseDot: View {
-    let color: Color
-
-    @State private var pulse = false
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(color.opacity(0.38), lineWidth: 1)
-                .frame(width: 16, height: 16)
-                .scaleEffect(pulse ? 1.28 : 0.72)
-                .opacity(pulse ? 0 : 0.78)
-
-            Circle()
-                .fill(color)
-                .frame(width: 10, height: 10)
-                .scaleEffect(pulse ? 0.82 : 1)
-                .opacity(pulse ? 0.55 : 1)
-                .shadow(color: color.opacity(0.42), radius: 8)
-        }
-        .frame(width: 16, height: 16)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
+            .fill(Color(white: 0.1))
+            .frame(width: 5, height: 12)
     }
 }
 
@@ -162,6 +65,10 @@ struct FloatingPetWindowPlacement {
         )
     }
 
+    static func restoredFrame(savedOrigin: CGPoint, size: CGSize, visibleFrame: CGRect) -> CGRect {
+        clampedFrame(origin: savedOrigin, size: size, visibleFrame: visibleFrame)
+    }
+
     static func resizedFrame(currentFrame: CGRect, newSize: CGSize, visibleFrame _: CGRect) -> CGRect {
         CGRect(
             origin: CGPoint(
@@ -172,12 +79,6 @@ struct FloatingPetWindowPlacement {
         )
     }
 
-    // Drag by the delta of the ABSOLUTE cursor position (screen coordinates),
-    // not by SwiftUI's DragGesture.translation. Translation is measured in the
-    // pet view's own coordinate space, which moves with the window as we drag
-    // it — so following the cursor shrinks the translation back toward zero and
-    // the window shivers/oscillates. Anchoring to the absolute mouse removes
-    // that feedback loop entirely.
     static func draggedFrame(anchorOrigin: CGPoint, anchorMouse: CGPoint, currentMouse: CGPoint, size: CGSize) -> CGRect {
         CGRect(
             origin: CGPoint(
@@ -222,15 +123,14 @@ final class FloatingPetWindowController {
             defer: false
         )
 
+        // Set isFloatingPanel BEFORE level (setting isFloatingPanel resets level to .floating).
+        panel.isFloatingPanel = true
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        // We drive dragging ourselves via the pet's gesture; AppKit's own
-        // background drag would move the same window in parallel and fight it.
         panel.isMovableByWindowBackground = false
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -242,6 +142,10 @@ final class FloatingPetWindowController {
         self.panel = panel
     }
 
+    func hide() {
+        panel?.orderOut(nil)
+    }
+
     private func updateContent(vm: ViewModel, panel: NSPanel) {
         let view = DesktopPetView(vm: vm) { [weak self, weak panel] size in
             guard let self, let panel else { return }
@@ -249,9 +153,12 @@ final class FloatingPetWindowController {
         } onPanelDragChange: { [weak self, weak panel] in
             guard let self, let panel else { return }
             self.applyDrag(to: panel)
-        } onPanelDragEnd: { [weak self] in
+        } onPanelDragEnd: { [weak self, weak panel] in
             self?.dragAnchorMouse = nil
             self?.dragAnchorOrigin = nil
+            if let origin = panel?.frame.origin {
+                TachiPreferences.shared.floatingPetOrigin = origin
+            }
         }
         if let hosting = panel.contentView as? NSHostingView<DesktopPetView> {
             hosting.rootView = view
@@ -261,6 +168,21 @@ final class FloatingPetWindowController {
     }
 
     private func place(panel: NSPanel) {
+        if let saved = TachiPreferences.shared.floatingPetOrigin {
+            let matchingScreen = NSScreen.screens.first(where: { $0.frame.contains(saved) })
+                ?? NSScreen.main
+                ?? NSScreen.screens.first
+            if let screen = matchingScreen {
+                let restored = FloatingPetWindowPlacement.restoredFrame(
+                    savedOrigin: saved,
+                    size: panel.frame.size,
+                    visibleFrame: screen.visibleFrame
+                )
+                panel.setFrameOrigin(restored.origin)
+                return
+            }
+        }
+
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let targetFrame = FloatingPetWindowPlacement.initialFrame(
             size: panel.frame.size,
@@ -305,33 +227,27 @@ final class FloatingPetWindowController {
 
 struct DesktopPetView: View {
     private static let collapsedPanelWidth: CGFloat = 168
-    private static let expandedPanelWidth: CGFloat = 340
+    private static let expandedPanelWidth: CGFloat = 356
     private static let collapsedContentHeight: CGFloat = 148
-    private static let previewLift: CGFloat = 170
-    private static let previewOffsetY: CGFloat = 136
-    private static let horizontalPadding: CGFloat = 20
+    private static let previewLift: CGFloat = 152
+    private static let previewOffsetY: CGFloat = 132
+    private static let horizontalPadding: CGFloat = 18
     private static let verticalPadding: CGFloat = 12
 
     let vm: ViewModel
     var onPanelSizeChange: ((CGSize) -> Void)? = nil
     var onPanelDragChange: (() -> Void)? = nil
     var onPanelDragEnd: (() -> Void)? = nil
-    // One hover region for the whole panel (pet + bubble + the gap between
-    // them). Two separate tracking areas left a dead zone that collapsed the
-    // panel mid-interaction, and a panel resize under the cursor churned a
-    // single pet-only tracking area into a spurious exit/enter bounce.
+
     @State private var isHoveringPanel = false
     @State private var isCelebrating = false
     @State private var celebrationToken = 0
-    // Two-flag preview machine that decouples the bubble fade from the panel
-    // resize. `isPreviewVisible` reserves layout space and drives the (instant)
-    // window resize; `isBubbleVisible` animates only the bubble's opacity. On
-    // collapse the bubble fades out while the window stays expanded, then the
-    // window shrinks once the bubble is already invisible — so the fade never
-    // fights the resize (the mismatch that used to flicker).
     @State private var isPreviewVisible = false
     @State private var isBubbleVisible = false
     @State private var isDraggingCompanion = false
+    @State private var pressStartScreenPoint: CGPoint? = nil
+    @State private var isDropTargeted = false
+    @State private var hoveredRowId: String? = nil
     @State private var previewDismissTask: Task<Void, Never>? = nil
 
     private var isShowingPreview: Bool {
@@ -366,16 +282,28 @@ struct DesktopPetView: View {
         ZStack(alignment: .bottomTrailing) {
             if isShowingPreview {
                 taskBubble
-                    .offset(x: -8, y: -Self.previewOffsetY + (isBubbleVisible ? 0 : 8))
+                    .offset(x: -4, y: -Self.previewOffsetY + (isBubbleVisible ? 0 : 6))
                     .opacity(isBubbleVisible ? 1 : 0)
-                    .blur(radius: isBubbleVisible ? 0 : 4)
-                    .animation(.easeOut(duration: 0.2), value: isBubbleVisible)
+                    .scaleEffect(isBubbleVisible ? 1 : 0.985, anchor: .bottomTrailing)
+                    .animation(.easeOut(duration: 0.16), value: isBubbleVisible)
             }
 
             ZStack {
                 if isCelebrating && !usesLaunchAwayCelebration {
                     TaskCompletionBurstView(accent: vm.companionPetAccent, token: celebrationToken)
                         .offset(x: -8, y: -10)
+                }
+
+                if vm.blockedSessionCount > 0 || isDropTargeted {
+                    Circle()
+                        .stroke(
+                            isDropTargeted
+                                ? vm.panelThemeColors.accent.opacity(0.85)
+                                : (vm.blockedSessions.contains(where: { $0.attention == .errorLoop }) ? desktopAuroraRed : desktopAuroraAmber).opacity(0.75),
+                            lineWidth: isDropTargeted ? 2 : 1.5
+                        )
+                        .frame(width: 112, height: 112)
+                        .blur(radius: isDropTargeted ? 1 : 2)
                 }
 
                 CompanionPetView(
@@ -394,21 +322,41 @@ struct DesktopPetView: View {
                 .blur(radius: companionCelebrationBlur)
                 .shadow(color: vm.companionPetAccent.opacity(companionCelebrationShadowOpacity), radius: 22, y: 4)
                 .frame(width: 124, height: 124)
+                .overlay(alignment: .topTrailing) {
+                    petCornerBadge
+                        .offset(x: -4, y: 4)
+                }
                 .contentShape(Rectangle())
+                .onDrop(of: [.fileURL, .url, .plainText], isTargeted: $isDropTargeted) { providers in
+                    handlePetDrop(providers: providers)
+                }
                 .gesture(
-                    DragGesture(minimumDistance: 2)
+                    DragGesture(minimumDistance: 0)
                         .onChanged { _ in
-                            if !isDraggingCompanion {
-                                beginCompanionDrag()
+                            let current = NSEvent.mouseLocation
+                            if pressStartScreenPoint == nil {
+                                pressStartScreenPoint = current
                             }
-                            // Movement is driven from the absolute cursor
-                            // position in the controller, not this gesture's
-                            // (window-relative) translation.
-                            onPanelDragChange?()
+                            if !isDraggingCompanion, let start = pressStartScreenPoint {
+                                let distance = hypot(current.x - start.x, current.y - start.y)
+                                if distance > 6 {
+                                    beginCompanionDrag()
+                                }
+                            }
+                            if isDraggingCompanion {
+                                onPanelDragChange?()
+                            }
                         }
                         .onEnded { _ in
+                            let wasDragging = isDraggingCompanion
+                            pressStartScreenPoint = nil
                             isDraggingCompanion = false
-                            onPanelDragEnd?()
+                            if wasDragging {
+                                onPanelDragEnd?()
+                            } else {
+                                collapsePreviewInstantly()
+                                QuickDelegateWindowController.shared.toggle(vm: vm)
+                            }
                         }
                 )
             }
@@ -424,19 +372,11 @@ struct DesktopPetView: View {
             if hovering {
                 showPreview()
             } else {
+                hoveredRowId = nil
                 schedulePreviewDismissIfNeeded()
             }
         }
         .onAppear {
-            onPanelSizeChange?(panelSize)
-        }
-        .onChange(of: vm.shouldShowCompanionTaskPreview) { _, _ in
-            onPanelSizeChange?(panelSize)
-        }
-        .onChange(of: vm.companionTaskVisibleSessions.count) { _, _ in
-            onPanelSizeChange?(panelSize)
-        }
-        .onChange(of: vm.companionTaskOverflowCount) { _, _ in
             onPanelSizeChange?(panelSize)
         }
         .onChange(of: vm.shouldShowCompanionTaskPreview) { _, newValue in
@@ -444,6 +384,19 @@ struct DesktopPetView: View {
                 isHoveringPanel = false
                 collapsePreviewInstantly()
             }
+            onPanelSizeChange?(panelSize)
+        }
+        .onChange(of: vm.companionTaskVisibleSessions.count) { _, _ in
+            onPanelSizeChange?(panelSize)
+        }
+        .onChange(of: vm.activeDelegationTasks.count) { _, _ in
+            onPanelSizeChange?(panelSize)
+        }
+        .onChange(of: vm.inboxUnreadCount) { _, _ in
+            onPanelSizeChange?(panelSize)
+        }
+        .onChange(of: vm.companionTaskOverflowCount) { _, _ in
+            onPanelSizeChange?(panelSize)
         }
         .onChange(of: vm.companionCelebrationSequence) { _, newValue in
             guard newValue > 0 else { return }
@@ -460,14 +413,46 @@ struct DesktopPetView: View {
                 }
             }
         }
-        .onTapGesture {
-            guard !isDraggingCompanion else { return }
-            Task { await vm.refreshSessionPulse() }
-        }
         .contextMenu {
+            Button("Delegate to Tachi… (\(vm.globalHotkeyPreset.shortLabel))") {
+                QuickDelegateWindowController.shared.show(vm: vm)
+            }
+            Button(vm.focusTimer.isRunning
+                ? "Pause Focus (\(vm.focusTimer.formattedRemaining))"
+                : "Start \(vm.focusTimer.durationMinutes)m Focus"
+            ) {
+                if vm.focusTimer.isRunning {
+                    vm.pauseFocusTimer()
+                } else {
+                    vm.startFocusTimer()
+                }
+            }
+            Button(vm.ambientPlaying
+                ? "Stop Ambient (\(vm.ambientSoundscape.label))"
+                : "Play Ambient (\(vm.ambientSoundscape == .silence ? AmbientSoundscape.warmRain.label : vm.ambientSoundscape.label))"
+            ) {
+                vm.toggleAmbientAudio()
+            }
+            Toggle(isOn: Binding(
+                get: { vm.focusModeEnabled },
+                set: { vm.setFocusModeEnabled($0) }
+            )) {
+                Text("Calm Focus Shield")
+            }
+            Toggle(isOn: Binding(
+                get: { vm.soundEffectsEnabled },
+                set: { vm.setSoundEffectsEnabled($0) }
+            )) {
+                Text("Sound Cues")
+            }
+            Divider()
             CompanionPersonaActions(vm: vm)
+            Divider()
+            Button("Hide Desktop Pet") {
+                vm.setFloatingPetVisible(false)
+            }
         }
-        .help("Hover to peek at the current task, drag to move, or tap to sniff session activity")
+        .help("Click or press \(vm.globalHotkeyPreset.shortLabel) to delegate · Drop files/logs · Drag to move")
     }
 
     private var companionCelebrationScale: CGFloat {
@@ -500,7 +485,7 @@ struct DesktopPetView: View {
         return usesLaunchAwayCelebration ? 0.0 : 0.28
     }
 
-    private static let bubbleFadeDuration: Duration = .milliseconds(200)
+    private static let bubbleFadeDuration: Duration = .milliseconds(160)
 
     private func showPreview() {
         previewDismissTask?.cancel()
@@ -510,19 +495,15 @@ struct DesktopPetView: View {
             return
         }
         if isPreviewVisible {
-            // Already mounted (re-hover during a fade-out): just fade back in.
-            withAnimation(.easeOut(duration: 0.2)) { isBubbleVisible = true }
+            withAnimation(.easeOut(duration: 0.16)) { isBubbleVisible = true }
             return
         }
-        // Fresh mount: reserve space + grow the transparent window instantly at
-        // opacity 0, then raise opacity on the next pass so it actually fades in
-        // (a just-inserted view renders at its target, it does not animate).
         isBubbleVisible = false
         setPreviewVisibleWithoutLayoutAnimation(true)
         onPanelSizeChange?(Self.panelSize(for: vm, showingPreview: true))
         Task { @MainActor in
             guard isPreviewVisible, !isDraggingCompanion else { return }
-            withAnimation(.easeOut(duration: 0.2)) { isBubbleVisible = true }
+            withAnimation(.easeOut(duration: 0.16)) { isBubbleVisible = true }
         }
     }
 
@@ -535,8 +516,7 @@ struct DesktopPetView: View {
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard !isHoveringPanel else { return }
-                // Fade the bubble out while the window stays expanded.
-                withAnimation(.easeOut(duration: 0.2)) {
+                withAnimation(.easeOut(duration: 0.16)) {
                     isBubbleVisible = false
                 }
             }
@@ -544,7 +524,6 @@ struct DesktopPetView: View {
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard !isHoveringPanel else { return }
-                // Bubble is invisible now; collapse layout + shrink the window.
                 setPreviewVisibleWithoutLayoutAnimation(false)
                 onPanelSizeChange?(Self.panelSize(for: vm, showingPreview: false))
             }
@@ -584,248 +563,521 @@ struct DesktopPetView: View {
         )
     }
 
-    // Real card height: chip row (~20) + two-line title (~32) + meta row (26)
-    // + internal spacing. Underestimating clips the bubble at the panel edge.
-    private static let bubbleRowHeight: CGFloat = 96
-    private static let bubbleRowSpacing: CGFloat = 10
+    // Compact Linear-style row metrics (~56pt per row instead of 96pt pill cards)
+    private static let bubbleRowHeight: CGFloat = 60
+    private static let bubbleVisibleRowCap: Int = 5
     private static var bubbleViewportHeight: CGFloat {
-        let n = CGFloat(ViewModel.companionTaskVisibleRowCap)
-        return n * bubbleRowHeight + (n - 1) * bubbleRowSpacing
+        CGFloat(bubbleVisibleRowCap) * bubbleRowHeight
     }
 
     private static func estimatedBubbleHeight(for vm: ViewModel) -> CGFloat {
-        // Past the row cap the list scrolls, so the panel height is fixed at the
-        // viewport rather than growing with every extra session.
-        let rows = min(max(1, vm.companionTaskVisibleSessions.count), ViewModel.companionTaskVisibleRowCap)
-        let itemSpacing: CGFloat = CGFloat(max(0, rows - 1)) * bubbleRowSpacing
-        let footerHeight: CGFloat = vm.companionTaskFooter == nil ? 0 : 26
-        return 66 + bubbleTailDepth + (CGFloat(rows) * bubbleRowHeight) + itemSpacing + footerHeight
+        let totalCount = vm.companionTaskVisibleSessions.count + vm.activeDelegationTasks.count + vm.unreadInboxItems.count
+        let rows = min(max(1, totalCount), bubbleVisibleRowCap)
+        let hasInboxHeader: CGFloat = (!vm.unreadInboxItems.isEmpty && (!vm.companionTaskVisibleSessions.isEmpty || !vm.activeDelegationTasks.isEmpty)) ? 26 : 0
+        let footerHeight: CGFloat = totalCount > bubbleVisibleRowCap ? 28 : 0
+        return 46 + hasInboxHeader + (CGFloat(rows) * bubbleRowHeight) + footerHeight
     }
+
+    @ViewBuilder
+    private var petCornerBadge: some View {
+        if vm.blockedSessionCount > 0 {
+            let isError = vm.blockedSessions.contains(where: { $0.attention == .errorLoop })
+            Text("!\(vm.blockedSessionCount)")
+                .font(.system(size: 10, weight: .bold, design: .monospaced).monospacedDigit())
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(isError ? desktopAuroraRed : desktopAuroraAmber))
+                .foregroundStyle(Color.black)
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+        } else if vm.inboxUnreadCount > 0 {
+            Text("\(vm.inboxUnreadCount)")
+                .font(.system(size: 10, weight: .bold, design: .monospaced).monospacedDigit())
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2.5)
+                .background(Capsule().fill(vm.panelThemeColors.accent))
+                .foregroundStyle(vm.selectedTheme == .voidTheme ? Color.white : Color.black)
+                .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+        }
+    }
+
+    private func handlePetDrop(providers: [NSItemProvider]) -> Bool {
+        var accepted = false
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                accepted = true
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                    let path: String?
+                    if let data = item as? Data, let url = URL(dataRepresentation: data, relativeTo: nil) {
+                        path = url.path
+                    } else if let url = item as? URL {
+                        path = url.path
+                    } else {
+                        path = nil
+                    }
+                    guard let path else { return }
+                    Task { @MainActor in
+                        QuickDelegateWindowController.shared.show(vm: vm, attachments: [path])
+                    }
+                }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+                accepted = true
+                provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, _ in
+                    let text: String?
+                    if let str = item as? String { text = str }
+                    else if let data = item as? Data { text = String(data: data, encoding: .utf8) }
+                    else { text = nil }
+                    guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    Task { @MainActor in
+                        QuickDelegateWindowController.shared.show(vm: vm, attachments: [String(text.prefix(600))])
+                    }
+                }
+            }
+        }
+        return accepted
+    }
+
+    // MARK: - Modern Floating Command Card (No Speech Tail, High-Contrast Obsidian / Alabaster)
 
     private var taskBubble: some View {
         let panelColors = vm.panelThemeColors
-        let skin = panelColors
         let style = BubbleSkinStyle.forTheme(vm.selectedTheme)
-        let shape = TaskBubbleShape(cornerRadius: style.cornerRadius, tailDepth: Self.bubbleTailDepth)
+        let isLight = style.isOpaque
+        let hairline = isLight ? Color.black.opacity(0.08) : Color.white.opacity(0.08)
+        let totalCount = vm.companionTaskVisibleSessions.count + vm.activeDelegationTasks.count + vm.unreadInboxItems.count
+        let overflow = max(0, totalCount - Self.bubbleVisibleRowCap)
 
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 0) {
+            // Crisp compact header
             HStack(spacing: 8) {
                 if style.monolithMarker {
                     MonolithMarker()
                 } else {
-                    DesktopPulseDot(color: panelColors.accent)
+                    Circle()
+                        .fill(vm.blockedSessionCount > 0 ? desktopAuroraAmber : panelColors.accent)
+                        .frame(width: 7, height: 7)
                 }
-                Text(style.headerUppercase ? vm.companionTaskHeader.uppercased() : vm.companionTaskHeader)
-                    .font(skin.display(13, weight: style.headerUppercase ? .medium : .semibold))
-                    .tracking(style.headerTracking)
+
+                Text(vm.companionTaskHeader)
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(panelColors.textPrimary)
                     .lineLimit(1)
-                    .shadow(
-                        color: style.matrixEffects ? panelColors.accent.opacity(0.45) : .clear,
-                        radius: style.matrixEffects ? 6 : 0
-                    )
+
                 Spacer(minLength: 4)
-                CompanionPersonaMenu(
-                    vm: vm,
-                    accent: panelColors.accent
-                )
+
+                if vm.focusTimer.isRunning {
+                    HStack(spacing: 3) {
+                        Image(systemName: "moon.fill")
+                            .font(.system(size: 8, weight: .bold))
+                        Text(vm.focusTimer.formattedRemaining)
+                            .font(panelColors.mono(10, weight: .semibold).monospacedDigit())
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(Capsule().fill(purpleAccent.opacity(0.18)))
+                    .foregroundStyle(purpleAccent)
+                }
+
+                Button {
+                    collapsePreviewInstantly()
+                    QuickDelegateWindowController.shared.show(vm: vm)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isLight ? Color.black.opacity(0.05) : Color.white.opacity(0.07))
+                        )
+                        .foregroundStyle(panelColors.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Delegate (\(vm.globalHotkeyPreset.shortLabel))")
+
+                CompanionPersonaMenu(vm: vm, accent: panelColors.accent)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
 
-            sessionList(panelColors: panelColors, style: style)
+            Rectangle()
+                .fill(hairline)
+                .frame(height: 0.5)
 
-            if let footer = vm.companionTaskFooter {
-                Text(footer)
-                    .font(skin.mono(10, weight: .medium))
-                    .foregroundStyle(panelColors.textMuted)
-                    .lineLimit(1)
+            sessionList(panelColors: panelColors, style: style, hairline: hairline)
+
+            if overflow > 0 {
+                Rectangle()
+                    .fill(hairline)
+                    .frame(height: 0.5)
+                HStack {
+                    Text("\(overflow) more · scroll")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(panelColors.textSecondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(isLight ? Color.black.opacity(0.02) : Color.black.opacity(0.22))
             }
         }
-        .padding(14)
-        .frame(width: 300, alignment: .leading)
-        // Reserve the tail strip inside the bounds so the glass NSView
-        // actually covers it; the shape carves the tail out of this strip.
-        .padding(.bottom, Self.bubbleTailDepth)
-        .background(bubbleSurface(shape: shape, style: style, panelColors: panelColors))
+        .frame(width: 316, alignment: .leading)
+        .background(bubbleSurface(style: style, panelColors: panelColors))
+        .clipShape(RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous))
         .overlay(
-            shape.stroke(
-                style.isOpaque
-                    ? Color.black.opacity(0.12)
-                    : panelColors.accent.opacity(style.matrixEffects ? 0.35 : 0.18),
-                lineWidth: 1
-            )
+            RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
+                .strokeBorder(
+                    isLight
+                        ? Color.black.opacity(0.12)
+                        : (style.matrixEffects ? panelColors.accent.opacity(0.32) : Color.white.opacity(0.12)),
+                    lineWidth: 0.75
+                )
         )
-        .shadow(color: panelColors.accent.opacity(style.isOpaque ? 0 : 0.18), radius: 40, y: 12)
-        .shadow(color: .black.opacity(style.isOpaque ? 0.28 : 0.32), radius: 26, y: 14)
+        .overlay(
+            RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(isLight ? 0.75 : 0.22), .clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    ),
+                    lineWidth: 0.75
+                )
+                .allowsHitTesting(false)
+        )
+        .shadow(color: .black.opacity(isLight ? 0.16 : 0.45), radius: 28, y: 12)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private static let bubbleTailDepth: CGFloat = 12
-
     @ViewBuilder
     private func bubbleSurface(
-        shape: TaskBubbleShape,
         style: BubbleSkinStyle,
         panelColors: EACCThemeColors
     ) -> some View {
-        // Keep the glass tint light so the behind-window blur stays visible.
-        let bubbleFill = LinearGradient(
-            colors: [
-                panelColors.cardBg.opacity(0.55),
-                panelColors.bg.opacity(0.62)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-
         ZStack {
             if style.isOpaque {
-                // Odyssey white room: solid warm surface, no vibrancy.
-                shape.fill(panelColors.cardBg)
+                Color(red: 0.965, green: 0.961, blue: 0.945)
             } else {
                 GlassBackdrop()
-                    .clipShape(shape)
-                shape.fill(bubbleFill)
+                switch vm.selectedTheme {
+                case .matrix:
+                    Color(red: 0.03, green: 0.055, blue: 0.035).opacity(0.92)
+                case .amber:
+                    Color(red: 0.075, green: 0.062, blue: 0.055).opacity(0.92)
+                case .cyber, .voidTheme:
+                    Color(red: 0.065, green: 0.078, blue: 0.105).opacity(0.90)
+                }
             }
 
             if style.matrixEffects {
-                MatrixRainView()
-                    .opacity(0.12)
-                    .clipShape(shape)
                 CRTScanlines()
-                    .clipShape(shape)
+                    .opacity(0.5)
             }
-
-            // Specular top edge, the detail that sells native glass.
-            shape.stroke(
-                LinearGradient(
-                    colors: [Color.white.opacity(style.isOpaque ? 0.7 : 0.28), Color.white.opacity(0.04)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 1
-            )
         }
         .allowsHitTesting(false)
     }
 
     @ViewBuilder
-    private func sessionList(panelColors: EACCThemeColors, style: BubbleSkinStyle) -> some View {
+    private func sessionList(panelColors: EACCThemeColors, style: BubbleSkinStyle, hairline: Color) -> some View {
         let sessions = vm.companionTaskVisibleSessions
-        let rows = VStack(alignment: .leading, spacing: Self.bubbleRowSpacing) {
-            ForEach(sessions) { session in
+        let delegations = vm.activeDelegationTasks
+        let inbox = vm.unreadInboxItems
+        let totalRows = sessions.count + delegations.count + inbox.count
+
+        let rows = VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(sessions.enumerated()), id: \.element.id) { idx, session in
+                if idx > 0 {
+                    Rectangle()
+                        .fill(hairline)
+                        .frame(height: 0.5)
+                        .padding(.leading, 28)
+                }
                 taskPreviewItem(session, panelColors: panelColors, style: style)
             }
+
+            if !delegations.isEmpty {
+                if !sessions.isEmpty {
+                    Rectangle().fill(hairline).frame(height: 0.5)
+                }
+                ForEach(Array(delegations.enumerated()), id: \.element.id) { idx, task in
+                    if idx > 0 {
+                        Rectangle().fill(hairline).frame(height: 0.5).padding(.leading, 28)
+                    }
+                    delegationRow(task, panelColors: panelColors)
+                }
+            }
+
+            if !inbox.isEmpty {
+                if !sessions.isEmpty || !delegations.isEmpty {
+                    Rectangle().fill(hairline).frame(height: 0.5)
+                }
+                HStack {
+                    Text("Inbox · \(inbox.count)")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(panelColors.textMuted)
+                    Spacer()
+                    Button("Clear") {
+                        vm.dismissAllInboxItems()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(panelColors.textSecondary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+
+                ForEach(Array(inbox.prefix(6).enumerated()), id: \.element.id) { idx, item in
+                    if idx > 0 {
+                        Rectangle().fill(hairline).frame(height: 0.5).padding(.leading, 28)
+                    }
+                    inboxBubbleRow(item, panelColors: panelColors, isLight: style.isOpaque)
+                }
+            }
         }
-        if sessions.count > ViewModel.companionTaskVisibleRowCap {
-            // More than the cap: scroll inside a fixed viewport instead of
-            // growing the panel off-screen.
-            ScrollView(.vertical, showsIndicators: true) { rows }
+
+        if totalRows > Self.bubbleVisibleRowCap {
+            ScrollView(.vertical, showsIndicators: false) { rows }
                 .frame(height: Self.bubbleViewportHeight)
         } else {
             rows
         }
     }
 
+    // Clean Linear-style session row: 6pt status dot + clear title + quiet single-line meta + hover arrow
     private func taskPreviewItem(
         _ session: CodingSession,
         panelColors: EACCThemeColors,
         style: BubbleSkinStyle
     ) -> some View {
-        let skin = panelColors
+        let rowId = "session-\(session.id)"
+        let isHovered = hoveredRowId == rowId
+        let dotColor: Color = session.needsAttention
+            ? (session.attention == .errorLoop ? desktopAuroraRed : desktopAuroraAmber)
+            : sessionStatusTint(session)
+
         return Button {
             vm.openCompanionTask(session)
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(vm.companionTaskProject(for: session))
-                        .font(skin.mono(10, weight: .bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(panelColors.accent.opacity(0.10))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(panelColors.accent.opacity(0.25), lineWidth: 1)
-                        )
-                        .foregroundStyle(panelColors.accent)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+            HStack(alignment: .top, spacing: 10) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 6.5, height: 6.5)
+                    .padding(.top, 5.5)
 
-                    Text(sessionStatusLabel(session))
-                        .font(skin.mono(9, weight: .bold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(sessionStatusTint(session).opacity(0.12))
-                        )
-                        .foregroundStyle(sessionStatusTint(session))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(vm.companionTaskLine(for: session))
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(panelColors.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
 
-                    Spacer(minLength: 0)
-                }
-
-                taskTitleText(vm.companionTaskLine(for: session), skin: skin)
-                    .lineLimit(2)
-                    .shadow(
-                        color: style.matrixEffects ? panelColors.accent.opacity(0.3) : .clear,
-                        radius: style.matrixEffects ? 5 : 0
-                    )
-
-                HStack(spacing: 8) {
-                    HStack(spacing: 1) {
-                        Text(sessionMetaLine(session))
-                            .font(skin.mono(10, weight: .medium))
-                            .foregroundStyle(panelColors.textSecondary)
+                    if let live = session.liveStatusLine, !live.isEmpty, session.needsAttention {
+                        Text("\(session.attention.badge) · \(live)")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(dotColor)
                             .lineLimit(1)
-                        if style.matrixEffects {
-                            BlinkingCursor(
-                                color: panelColors.accent,
-                                fontSize: 10,
-                                fontName: skin.monoFont
-                            )
-                        }
                     }
 
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "arrow.up.forward")
-                        .font(.system(size: 10, weight: .bold))
-                        .frame(width: 26, height: 26)
-                        .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(panelColors.accent.opacity(0.08))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(panelColors.accent.opacity(0.20), lineWidth: 1)
-                        )
-                        .foregroundStyle(panelColors.accent)
+                    HStack(spacing: 5) {
+                        Text(compactProjectName(vm.companionTaskProject(for: session)))
+                            .font(panelColors.mono(10.5, weight: .medium))
+                            .foregroundStyle(panelColors.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text("·")
+                            .foregroundStyle(panelColors.textMuted)
+                        Text(session.tool.rawValue)
+                            .font(.system(size: 10.5, weight: .regular))
+                            .foregroundStyle(panelColors.textMuted)
+                            .lineLimit(1)
+                        if session.status == .waitingForInput && !session.needsAttention {
+                            Text("· waiting")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(desktopAuroraAmber.opacity(0.9))
+                                .lineLimit(1)
+                        }
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(isHovered ? panelColors.accent : panelColors.textMuted.opacity(0.45))
+                    .padding(.top, 3)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(
+                isHovered
+                    ? (style.isOpaque ? Color.black.opacity(0.045) : Color.white.opacity(0.055))
+                    : Color.clear
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Open \(session.tool.rawValue)")
+        .onHover { hovering in
+            if hovering {
+                hoveredRowId = rowId
+            } else if hoveredRowId == rowId {
+                hoveredRowId = nil
+            }
+        }
+        .help("Jump to \(session.tool.rawValue) (\(session.projectName))")
     }
 
-    // Design 3A styles a leading commit hash in accent mono before the title.
-    private func taskTitleText(_ line: String, skin: EACCThemeColors) -> Text {
-        if let match = line.range(of: "^[0-9a-f]{7,10}(?=\\s)", options: .regularExpression) {
-            let hash = String(line[match])
-            let rest = String(line[match.upperBound...])
-            return Text(hash)
-                .font(skin.mono(11, weight: .semibold))
-                .foregroundStyle(skin.accent)
-                + Text(rest)
-                .font(skin.display(12, weight: .semibold))
-                .foregroundStyle(skin.textPrimary)
+    private func delegationRow(_ task: DelegationTask, panelColors: EACCThemeColors) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ProgressView()
+                .scaleEffect(0.48)
+                .frame(width: 10, height: 10)
+                .padding(.top, 4)
+
+            VStack(alignment: .leading, spacing: 2.5) {
+                Text(task.compactPrompt)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(panelColors.textPrimary)
+                    .lineLimit(1)
+                Text(task.outputSummary ?? "\(task.resolvedSkill.label) · \(task.projectName)")
+                    .font(.system(size: 10.5, weight: .regular))
+                    .foregroundStyle(panelColors.textSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                vm.cancelDelegation(id: task.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(panelColors.textMuted)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 3)
+            .help("Cancel delegated task")
         }
-        return Text(line)
-            .font(skin.display(12, weight: .semibold))
-            .foregroundStyle(skin.textPrimary)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+    }
+
+    private func inboxBubbleRow(_ item: InboxItem, panelColors: EACCThemeColors, isLight: Bool) -> some View {
+        let tint: Color = item.status == .failed
+            ? desktopAuroraRed
+            : (item.status == .idea ? desktopAuroraAmber : desktopAuroraTeal)
+        let subtleBg = isLight ? Color.black.opacity(0.05) : Color.white.opacity(0.07)
+
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top, spacing: 10) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 6.5, height: 6.5)
+                    .padding(.top, 5)
+
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Text(item.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(panelColors.textPrimary)
+                        .lineLimit(2)
+
+                    Text(item.diffStat ?? item.summary)
+                        .font(.system(size: 10.5, weight: .regular))
+                        .foregroundStyle(panelColors.textSecondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 8) {
+                    if item.externalURL != nil {
+                        Button {
+                            vm.openInboxExternalURL(item)
+                        } label: {
+                            Image(systemName: "arrow.up.right.square")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(panelColors.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Open CI run")
+                    }
+
+                    Button {
+                        vm.copyInboxItem(item)
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                            .font(.system(size: 10))
+                            .foregroundStyle(panelColors.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Copy result")
+
+                    Button {
+                        vm.dismissInboxItem(id: item.id)
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(desktopAuroraTeal)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Mark reviewed")
+                }
+                .padding(.top, 2)
+            }
+
+            if item.hasCommitDraft || item.hasPRDraft || item.worktreePath != nil || item.status == .failed || item.kind == .sessionCompleted {
+                HStack(spacing: 5) {
+                    if item.kind == .sessionCompleted && !item.projectPath.isEmpty {
+                        compactActionChip("Wrap", tint: panelColors.accent, bg: panelColors.accent.opacity(0.14)) {
+                            vm.wrapInboxProject(item)
+                        }
+                    }
+                    if item.status == .failed && item.kind == .delegationResult {
+                        compactActionChip("Retry", tint: desktopAuroraAmber, bg: desktopAuroraAmber.opacity(0.15)) {
+                            vm.retryInboxItem(item)
+                        }
+                    }
+                    if item.worktreePath != nil && item.branchName != nil {
+                        compactActionChip("Merge", tint: desktopAuroraTeal, bg: desktopAuroraTeal.opacity(0.15)) {
+                            vm.mergeInboxWorktree(item)
+                        }
+                    }
+                    if item.hasCommitDraft {
+                        compactActionChip("Commit", tint: panelColors.accent, bg: panelColors.accent.opacity(0.16)) {
+                            vm.confirmInboxCommit(item)
+                        }
+                        compactActionChip("Copy Msg", tint: panelColors.textSecondary, bg: subtleBg) {
+                            vm.copyInboxCommit(item)
+                        }
+                    }
+                    if item.hasPRDraft {
+                        compactActionChip("Copy PR", tint: panelColors.textSecondary, bg: subtleBg) {
+                            vm.copyInboxPR(item)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(.leading, 16)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+    }
+
+    private func compactActionChip(_ title: String, tint: Color, bg: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(bg))
+                .foregroundStyle(tint)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func compactProjectName(_ raw: String) -> String {
+        if raw.count > 24 {
+            let head = raw.prefix(12)
+            let tail = raw.suffix(8)
+            return "\(head)…\(tail)"
+        }
+        return raw
     }
 
     private func sessionStatusTint(_ session: CodingSession) -> Color {
@@ -833,18 +1085,8 @@ struct DesktopPetView: View {
         case .working: return vm.panelThemeColors.accent
         case .waitingForInput: return desktopAuroraAmber
         case .completed: return desktopAuroraTeal
-        // Follow the skin so a quiet session reads muted in every theme
-        // instead of slate-grey against the Matrix greens.
         case .idle: return vm.panelThemeColors.textMuted
         }
-    }
-
-    private func sessionStatusLabel(_ session: CodingSession) -> String {
-        session.status.label.lowercased()
-    }
-
-    private func sessionMetaLine(_ session: CodingSession) -> String {
-        session.statusMeta
     }
 }
 

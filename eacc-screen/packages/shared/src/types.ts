@@ -66,9 +66,11 @@ export interface ClaudeCodeStats {
 
 // === Session Info ===
 
-export type SessionTool = 'claude_code' | 'claude_design' | 'codex' | 'open_code' | 'pencil';
+export type SessionTool = 'claude_code' | 'claude_design' | 'codex' | 'open_code' | 'antigravity' | 'pencil';
 
 export type SessionStatus = 'working' | 'waiting_for_input' | 'idle' | 'completed';
+
+export type SessionAttentionReason = 'approval_needed' | 'question_asked' | 'error_loop';
 
 export type SessionSignal =
   | 'booting'
@@ -91,6 +93,17 @@ export interface SessionInfo {
   lastActivityAt?: number;
   taskTitle?: string;
   taskSummary?: string;
+  attention?: SessionAttentionReason;
+  liveStatusLine?: string;
+}
+
+// === Focus State ===
+
+export interface FocusState {
+  active: boolean;
+  running: boolean;
+  durationMinutes: number;
+  remainingSeconds: number;
 }
 
 // === WebSocket Messages ===
@@ -102,6 +115,7 @@ export type WSMessage =
   | { type: 'connected'; sources: string[] }
   | { type: 'session_update'; sessions: SessionInfo[] }
   | { type: 'theme_change'; theme: ThemeName }
+  | { type: 'focus_state'; focus: FocusState }
   | { type: 'market_state'; market: MarketState };
 
 export type WSClientMessage =

@@ -42,11 +42,18 @@ function emptySource(): SourceData {
   };
 }
 
+function localDateString(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 /** @internal exported for testing */
 export function parseStats(raw: string): SourceData {
   const stats: ClaudeCodeStats = JSON.parse(raw);
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const todayStr = localDateString(now);
   const yearMonth = todayStr.slice(0, 7);
 
   // Aggregate from modelUsage for totals + estimate cost per model

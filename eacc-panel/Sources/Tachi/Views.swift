@@ -71,67 +71,28 @@ private struct RitualPanelBackdrop: View {
     let accent: Color
     let theme: EACCThemeName
 
+    private var baseColor: Color {
+        switch theme {
+        case .cyber:
+            return Color(red: 0.055, green: 0.065, blue: 0.088)
+        case .matrix:
+            return Color(red: 0.025, green: 0.045, blue: 0.03)
+        case .amber:
+            return Color(red: 0.068, green: 0.055, blue: 0.048)
+        case .voidTheme:
+            return Color(red: 0.965, green: 0.961, blue: 0.945)
+        }
+    }
+
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    themeColors.cardBg.opacity(0.98),
-                    themeColors.bg.opacity(0.98)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            LinearGradient(
-                colors: [
-                    accent.opacity(theme == .voidTheme ? 0.04 : 0.08),
-                    .clear,
-                    themeColors.accentEdge.opacity(theme == .voidTheme ? 0.02 : 0.06)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-
-            RadialGradient(
-                colors: [
-                    accent.opacity(theme == .voidTheme ? 0.06 : 0.15),
-                    .clear
-                ],
-                center: .topTrailing,
-                startRadius: 18,
-                endRadius: 260
-            )
-            .offset(x: 56, y: -42)
-
-            RadialGradient(
-                colors: [
-                    themeColors.accentEdge.opacity(theme == .voidTheme ? 0.05 : 0.09),
-                    .clear
-                ],
-                center: .bottomLeading,
-                startRadius: 12,
-                endRadius: 220
-            )
-            .offset(x: -68, y: 76)
-
-            Canvas { context, size in
-                let spacing: CGFloat = theme == .matrix ? 12 : 18
-                let alpha = theme == .voidTheme ? 0.05 : 0.09
-
-                for y in stride(from: 0, through: size.height, by: spacing) {
-                    var line = Path()
-                    line.move(to: CGPoint(x: 0, y: y))
-                    line.addLine(to: CGPoint(x: size.width, y: y))
-                    context.stroke(line, with: .color(themeColors.cardBorder.opacity(alpha)), lineWidth: 0.5)
-                }
-            }
-            .blendMode(.overlay)
-            .opacity(theme == .voidTheme ? 0.45 : (theme == .cyber ? 0.18 : 1))
+            baseColor
 
             if theme == .matrix {
                 MatrixRainView()
-                    .opacity(0.14)
+                    .opacity(0.08)
                 CRTScanlines()
+                    .opacity(0.35)
             }
         }
     }
@@ -143,8 +104,8 @@ private struct RitualDivider: View {
 
     var body: some View {
         Rectangle()
-            .fill(auroraMuted.opacity(0.08))
-            .frame(height: 1)
+            .fill(themeColors.cardBorder)
+            .frame(height: 0.5)
     }
 }
 
@@ -154,35 +115,15 @@ private struct RitualSectionModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(16)
+            .padding(14)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                auroraMuted.opacity(0.035),
-                                accent.opacity(0.035)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(themeColors.cardBg.opacity(0.65))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                accent.opacity(0.16),
-                                auroraMuted.opacity(0.10)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(themeColors.cardBorder, lineWidth: 0.75)
             )
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
     }
 }
 
@@ -193,21 +134,12 @@ private struct RitualFieldModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                themeColors.cardBg.opacity(0.9),
-                                accent.opacity(0.04)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(themeColors.cardBg.opacity(0.8))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(accent.opacity(0.16), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(themeColors.cardBorder, lineWidth: 0.75)
             )
     }
 }
@@ -217,36 +149,23 @@ private struct RitualDataCardModifier: ViewModifier {
     let emphasis: Color
     let radius: CGFloat
 
+    private var isLight: Bool {
+        themeColors.bg == EACCThemeColors.forTheme(.voidTheme).bg
+    }
+
     func body(content: Content) -> some View {
         content
             .background(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                auroraMuted.opacity(0.035),
-                                emphasis.opacity(0.035)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .fill(isLight ? Color.black.opacity(0.028) : Color.white.opacity(0.032))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                emphasis.opacity(0.18),
-                                auroraMuted.opacity(0.10)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
+                        isLight ? Color.black.opacity(0.075) : Color.white.opacity(0.075),
+                        lineWidth: 0.75
                     )
             )
-            .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
     }
 }
 
@@ -254,43 +173,19 @@ private struct AuroraStatusDot: View {
     let color: Color
     var isActive = true
 
-    @State private var pulse = false
-
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(color.opacity(0.45), lineWidth: 1)
-                .frame(width: 18, height: 18)
-                .scaleEffect(pulse && isActive ? 1.28 : 0.72)
-                .opacity(pulse && isActive ? 0 : 0.72)
-
-            Circle()
-                .fill(color)
-                .frame(width: 10, height: 10)
-                .scaleEffect(pulse && isActive ? 0.82 : 1)
-                .opacity(pulse && isActive ? 0.55 : 1)
-                .shadow(color: color.opacity(0.42), radius: 8)
-        }
-        .frame(width: 18, height: 18)
-        .onAppear {
-            guard isActive else { return }
-            withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        }
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
+            .shadow(color: isActive ? color.opacity(0.45) : .clear, radius: 4)
     }
 }
 
 private struct AuroraDashedDivider: View {
     var body: some View {
-        GeometryReader { geo in
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 0.5))
-                path.addLine(to: CGPoint(x: geo.size.width, y: 0.5))
-            }
-            .stroke(auroraMuted.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-        }
-        .frame(height: 1)
+        Rectangle()
+            .fill(auroraMuted.opacity(0.14))
+            .frame(height: 0.5)
     }
 }
 
@@ -326,7 +221,7 @@ private struct MenuContentHeightKey: PreferenceKey {
 struct ContentView: View {
     @Bindable var vm: ViewModel
 
-    private let panelWidth: CGFloat = 400
+    private let panelWidth: CGFloat = 384
     private let scrollMaxHeight: CGFloat = 560
     @State private var measuredContentHeight: CGFloat = 0
 
@@ -335,12 +230,14 @@ struct ContentView: View {
     }
 
     private var skin: EACCThemeColors { panelColors }
+    private var isLight: Bool { vm.selectedTheme == .voidTheme }
+    private var subtleFill: Color { isLight ? Color.black.opacity(0.05) : Color.white.opacity(0.06) }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             RitualDivider(themeColors: panelColors, accent: panelColors.accent)
-            if vm.isLoading && vm.items.isEmpty && vm.sessions.isEmpty {
+            if vm.isLoading && vm.sessions.isEmpty {
                 loadingView
             } else {
                 scrollContent
@@ -357,105 +254,117 @@ struct ContentView: View {
                 theme: vm.selectedTheme
             )
         }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(panelColors.accent.opacity(0.15), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(
+                    isLight ? Color.black.opacity(0.10) : Color.white.opacity(0.10),
+                    lineWidth: 0.75
+                )
         )
-        .overlay {
-            // Odyssey white room: 1px specular highlight inside the top edge.
-            if vm.selectedTheme == .voidTheme {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.7), Color.white.opacity(0)],
-                            startPoint: .top,
-                            endPoint: .center
-                        ),
-                        lineWidth: 1
-                    )
-            }
-        }
-        .shadow(color: .black.opacity(0.72), radius: 36, y: 24)
-        .modifier(CRTFlickerModifier(enabled: vm.selectedTheme == .matrix))
+        .shadow(color: .black.opacity(isLight ? 0.18 : 0.55), radius: 28, y: 16)
     }
 
     private var header: some View {
         HStack(spacing: 12) {
-            AuroraStatusDot(color: panelColors.accent, isActive: !vm.isLoading)
-                .padding(.top, 2)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(activeTaskTitle)
-                    .font(skin.display(vm.selectedTheme == .voidTheme ? 20 : 22,
-                                       weight: vm.selectedTheme == .voidTheme ? .medium : .bold))
-                    .tracking(vm.selectedTheme == .voidTheme ? 2 : 0)
-                    .foregroundStyle(panelColors.textPrimary)
-                    .shadow(
-                        color: vm.selectedTheme == .matrix ? panelColors.accent.opacity(0.4) : .clear,
-                        radius: vm.selectedTheme == .matrix ? 7 : 0
+            Button {
+                QuickDelegateWindowController.shared.show(vm: vm)
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(subtleFill)
+                    CompanionPetView(
+                        persona: vm.companionPersona,
+                        mood: vm.companionMood,
+                        accent: vm.companionPetAccent,
+                        themeColors: panelColors,
+                        hasMotion: vm.companionHasMotion,
+                        motionScale: 0.14,
+                        motionTempo: vm.companionMotionTempo
                     )
-                    .lineLimit(1)
+                    .frame(width: 96, height: 96)
+                    .scaleEffect(0.42)
+                }
+                .frame(width: 42, height: 42)
+                .clipShape(Circle())
+                .overlay(
+                    Circle().strokeBorder(
+                        vm.blockedSessionCount > 0
+                            ? auroraAmber.opacity(0.65)
+                            : (isLight ? Color.black.opacity(0.10) : Color.white.opacity(0.12)),
+                        lineWidth: 1
+                    )
+                )
+            }
+            .buttonStyle(.plain)
+            .help("Delegate to Tachi (\(vm.globalHotkeyPreset.shortLabel))")
 
+            VStack(alignment: .leading, spacing: 2.5) {
                 HStack(spacing: 6) {
-                    if let date = vm.lastUpdated {
-                        Text(date, style: .time)
-                            .font(skin.mono(11, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(skin.textSecondary)
-                        Text("·")
-                            .font(skin.mono(11, weight: .semibold))
-                            .foregroundStyle(skin.textMuted)
-                    }
+                    Text(activeTaskTitle)
+                        .font(.system(size: 14.5, weight: .semibold))
+                        .foregroundStyle(panelColors.textPrimary)
+                        .lineLimit(1)
 
+                    if vm.blockedSessionCount > 0 {
+                        Text("!\(vm.blockedSessionCount)")
+                            .font(skin.mono(9.5, weight: .bold).monospacedDigit())
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(auroraAmber.opacity(0.20)))
+                            .foregroundStyle(auroraAmber)
+                    }
+                }
+
+                HStack(spacing: 5) {
+                    if let todayCost = vm.claudeUsage?.today.costUSD, todayCost > 0 {
+                        Text("\(formatCost(todayCost)) today")
+                            .font(skin.mono(10.5, weight: .medium).monospacedDigit())
+                            .foregroundStyle(panelColors.textSecondary)
+                        Text("·")
+                            .foregroundStyle(panelColors.textMuted)
+                    }
                     Text(activeTaskSubtitle)
-                        .font(skin.mono(11, weight: .semibold))
-                        .foregroundStyle(skin.textMuted)
+                        .font(.system(size: 10.5, weight: .regular))
+                        .foregroundStyle(panelColors.textMuted)
                         .lineLimit(1)
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
-            CompanionPersonaMenu(vm: vm, accent: panelColors.accent, isProminent: true)
+            CompanionPersonaMenu(vm: vm, accent: panelColors.accent)
 
             Button {
-                Task { await vm.refresh() }
+                Task { await vm.refresh(force: true) }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 13, weight: .bold))
-                    .frame(width: 34, height: 34)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .frame(width: 28, height: 28)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(panelColors.accent.opacity(0.08))
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(subtleFill)
                     )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(panelColors.accent.opacity(0.20), lineWidth: 1)
-                    )
+                    .foregroundStyle(panelColors.textSecondary)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(panelColors.accent)
-            .help("Refresh")
+            .help("Refresh sessions, usage & quota")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 18)
-        .padding(.bottom, 14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
     }
 
     private var activeTaskTitle: String {
-        let count = vm.activeSessions.count
-        // Odyssey (5A) speaks in mission-control uppercase.
-        if vm.selectedTheme == .voidTheme {
-            if count == 1 { return "1 ACTIVE TASK" }
-            if count > 1 { return "\(count) ACTIVE TASKS" }
-            return "ALL SYSTEMS NOMINAL"
-        }
-        if count == 1 { return "1 active task" }
-        if count > 1 { return "\(count) active tasks" }
-        return "all agents quiet"
+        let count = vm.activeSessions.count + vm.activeDelegationTasks.count
+        if count == 1 { return "1 active session" }
+        if count > 1 { return "\(count) active sessions" }
+        return vm.focusModeEnabled ? "Flow shield active" : "All agents quiet"
     }
 
     private var activeTaskSubtitle: String {
-        guard let lastUpdated = vm.lastUpdated else { return "sync pending" }
+        if let blocked = vm.blockedSessions.first {
+            return "\(blocked.projectName) needs input"
+        }
+        guard let lastUpdated = vm.lastUpdated else { return "syncing…" }
         let seconds = max(0, Int(Date().timeIntervalSince(lastUpdated).rounded()))
         if seconds < 5 { return "synced now" }
         if seconds < 60 { return "synced \(seconds)s ago" }
@@ -486,49 +395,149 @@ struct ContentView: View {
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
 
             Menu {
-                ForEach([15.0, 30.0, 60.0, 120.0], id: \.self) { interval in
-                    Button {
-                        vm.refreshInterval = interval
-                    } label: {
-                        HStack {
-                            Text("\(Int(interval))s")
-                            if vm.refreshInterval == interval {
-                                Image(systemName: "checkmark")
+                Toggle(isOn: Binding(
+                    get: { vm.floatingPetVisible },
+                    set: { vm.setFloatingPetVisible($0) }
+                )) {
+                    Text("Show Desktop Pet")
+                }
+
+                Toggle(isOn: Binding(
+                    get: { vm.focusModeEnabled },
+                    set: { vm.setFocusModeEnabled($0) }
+                )) {
+                    Text("Calm Focus Shield (mute non-urgent)")
+                }
+
+                Toggle(isOn: Binding(
+                    get: { vm.soundEffectsEnabled },
+                    set: { vm.setSoundEffectsEnabled($0) }
+                )) {
+                    Text("Sound Cues")
+                }
+
+                Divider()
+
+                Menu("Global Delegate Hotkey") {
+                    ForEach(GlobalHotkeyPreset.allCases, id: \.self) { preset in
+                        Button {
+                            vm.setGlobalHotkeyPreset(preset)
+                        } label: {
+                            HStack {
+                                Text(preset.label)
+                                if vm.globalHotkeyPreset == preset {
+                                    Image(systemName: "checkmark")
+                                }
                             }
                         }
                     }
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "timer")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text("\(Int(vm.refreshInterval))s")
-                        .font(skin.mono(10, weight: .semibold).monospacedDigit())
+
+                Menu("Default Delegation Engine") {
+                    ForEach(DelegationEngine.allCases, id: \.self) { engine in
+                        Button {
+                            vm.setDefaultDelegationEngine(engine)
+                        } label: {
+                            HStack {
+                                Text(engine.displayName)
+                                if vm.delegateEngine == engine {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
                 }
-                .padding(.horizontal, 8)
-                .frame(height: 32)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(auroraMuted.opacity(0.06))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(auroraMuted.opacity(0.12), lineWidth: 1)
-                )
-                .foregroundStyle(panelColors.textSecondary)
+
+                Menu("Flow Soundscape") {
+                    ForEach(AmbientSoundscape.allCases, id: \.self) { soundscape in
+                        Button {
+                            vm.setAmbientSoundscape(soundscape)
+                        } label: {
+                            HStack {
+                                Text(soundscape.label)
+                                if vm.ambientSoundscape == soundscape {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Menu("Daily Budget Alert") {
+                    ForEach([0.0, 10.0, 25.0, 50.0, 100.0], id: \.self) { limit in
+                        Button {
+                            vm.setDailyBudgetLimitUSD(limit)
+                        } label: {
+                            HStack {
+                                Text(limit == 0 ? "Off" : "$\(Int(limit)) / day")
+                                if Int(vm.dailyBudgetLimitUSD) == Int(limit) {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Toggle(isOn: Binding(
+                    get: { vm.syncMacOSFocusShortcut },
+                    set: { vm.setSyncMacOSFocusShortcut($0) }
+                )) {
+                    Text("Sync macOS Focus (Shortcuts)")
+                }
+
+                Toggle(isOn: Binding(
+                    get: { vm.allowCodexRemoteCredits },
+                    set: { vm.setAllowCodexRemoteCredits($0) }
+                )) {
+                    Text("Fetch Codex Reset Credits (network)")
+                }
+
+                if TachiPreferences.shared.canManageLaunchAtLogin {
+                    Toggle(isOn: Binding(
+                        get: { vm.launchAtLoginEnabled },
+                        set: { vm.setLaunchAtLogin($0) }
+                    )) {
+                        Text("Launch at Login")
+                    }
+                }
+
+                Divider()
+
+                Menu("Quota Refresh Interval") {
+                    ForEach([15.0, 30.0, 60.0, 120.0], id: \.self) { interval in
+                        Button {
+                            vm.refreshInterval = interval
+                        } label: {
+                            HStack {
+                                Text("\(Int(interval))s")
+                                if vm.refreshInterval == interval {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !vm.availableCLIs.isEmpty {
+                    Divider()
+                    Text("CLIs: \(vm.availableCLIs.map(\.engine.label).joined(separator: ", "))")
+                }
+            } label: {
+                footerIcon("slider.horizontal.3", tint: panelColors.textSecondary)
             }
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
+            .help("Preferences")
 
             Button {
-                if let url = URL(string: "https://e-acc.ai") {
+                if let url = URL(string: "https://e-acc.ai?server=127.0.0.1:3666") {
                     NSWorkspace.shared.open(url)
                 }
             } label: {
                 footerIcon("arrow.up.forward.app", tint: panelColors.accent)
             }
             .buttonStyle(.plain)
-            .help("Open altar")
+            .help("Open second-monitor altar")
 
             Button {
                 NSApplication.shared.terminate(nil)
@@ -536,26 +545,22 @@ struct ContentView: View {
                 footerIcon("power", tint: auroraRed)
             }
             .buttonStyle(.plain)
-            .help("Disconnect")
+            .help("Quit Tachi")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color.black.opacity(0.25))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(isLight ? Color.black.opacity(0.03) : Color.black.opacity(0.22))
     }
 
     private func footerIcon(_ systemName: String, tint: Color) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: 11, weight: .bold))
-            .frame(width: 32, height: 32)
+            .font(.system(size: 11, weight: .medium))
+            .frame(width: 28, height: 26)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(tint.opacity(0.10))
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(subtleFill)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(tint.opacity(0.18), lineWidth: 1)
-            )
-            .foregroundStyle(tint.opacity(0.86))
+            .foregroundStyle(tint.opacity(0.88))
     }
 
     private var loadingView: some View {
@@ -576,9 +581,21 @@ struct ContentView: View {
         // cap — fixedSize forces full content height, so the menu balloons and
         // the MenuBarExtra window oscillates. Measuring gives a definite,
         // capped, scrollable height with no layout cycle.
-        ScrollView {
-            VStack(spacing: 16) {
-                companionSection
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 12) {
+                quickControlStrip
+                if let banner = vm.lastActionBanner {
+                    actionBannerView(banner)
+                }
+                if vm.showFlowControls || vm.focusTimer.isRunning || vm.ambientPlaying {
+                    flowShieldCard
+                }
+                if vm.showDailyDigest {
+                    dailyDigestCard
+                }
+                if !vm.blockedSessions.isEmpty || !vm.activeDelegationTasks.isEmpty || !vm.unreadInboxItems.isEmpty {
+                    sentinelInboxCard
+                }
                 if let usage = vm.claudeUsage,
                    usage.month.costUSD > 0 || !usage.month.models.isEmpty {
                     claudeUsageCard(usage)
@@ -587,8 +604,8 @@ struct ContentView: View {
                     codexUsageSection(snapshot)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
             .background(
                 GeometryReader { geo in
                     Color.clear.preference(key: MenuContentHeightKey.self, value: geo.size.height)
@@ -606,61 +623,822 @@ struct ContentView: View {
         CompanionCard(vm: vm)
     }
 
+    // MARK: - Quick Delegation & Flow Controls
+
+    private var quickControlStrip: some View {
+        VStack(spacing: 8) {
+            // Spotlight-style pseudo-input launcher
+            Button {
+                QuickDelegateWindowController.shared.show(vm: vm)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(panelColors.accent)
+                    Text("Delegate anything to Tachi…")
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundStyle(panelColors.textSecondary)
+                    Spacer()
+                    if !vm.globalHotkeyPreset.shortLabel.isEmpty && vm.globalHotkeyPreset != .disabled {
+                        Text(vm.globalHotkeyPreset.shortLabel)
+                            .font(skin.mono(9.5, weight: .medium))
+                            .padding(.horizontal, 5.5)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(subtleFill)
+                            )
+                            .foregroundStyle(panelColors.textMuted)
+                    }
+                }
+                .padding(.horizontal, 11)
+                .frame(height: 34)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(isLight ? Color.black.opacity(0.035) : Color.white.opacity(0.045))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            isLight ? Color.black.opacity(0.09) : Color.white.opacity(0.09),
+                            lineWidth: 0.75
+                        )
+                )
+            }
+            .buttonStyle(.plain)
+            .help("Open Quick Delegate command bar (\(vm.globalHotkeyPreset.shortLabel))")
+
+            // Compact tool strip
+            HStack(spacing: 6) {
+                controlToggleButton(
+                    icon: vm.focusTimer.isRunning || vm.focusModeEnabled ? "moon.fill" : "moon",
+                    label: vm.focusTimer.isRunning ? vm.focusTimer.formattedRemaining : "Focus",
+                    active: vm.showFlowControls || vm.focusTimer.isRunning || vm.focusModeEnabled,
+                    tint: purpleAccent
+                ) {
+                    vm.showFlowControls.toggle()
+                }
+                .help("Native Flow Shield (Focus timer & ambient audio)")
+
+                controlToggleButton(
+                    icon: "doc.text",
+                    label: "Digest",
+                    active: vm.showDailyDigest,
+                    tint: auroraGreen
+                ) {
+                    vm.showDailyDigest.toggle()
+                }
+                .help("Daily Vibe Digest")
+
+                controlToggleButton(
+                    icon: vm.floatingPetVisible ? "sparkles" : "eye.slash",
+                    label: "Pet",
+                    active: vm.floatingPetVisible,
+                    tint: panelColors.accent
+                ) {
+                    vm.setFloatingPetVisible(!vm.floatingPetVisible)
+                }
+                .help(vm.floatingPetVisible ? "Hide desktop pet" : "Show desktop pet")
+
+                controlToggleButton(
+                    icon: vm.soundEffectsEnabled ? "speaker.wave.2" : "speaker.slash",
+                    label: "",
+                    active: vm.soundEffectsEnabled,
+                    tint: panelColors.textPrimary
+                ) {
+                    vm.setSoundEffectsEnabled(!vm.soundEffectsEnabled)
+                }
+                .help(vm.soundEffectsEnabled ? "Mute sound cues" : "Enable sound cues")
+            }
+        }
+    }
+
+    private func actionBannerView(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(panelColors.accent)
+            Text(text)
+                .font(skin.mono(10, weight: .semibold))
+                .foregroundStyle(panelColors.textPrimary)
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(panelColors.accent.opacity(0.12))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(panelColors.accent.opacity(0.28), lineWidth: 1)
+        )
+    }
+
+    // MARK: - Native Flow Shield Card (Focus Timer + Procedural Ambient Audio)
+
+    private var flowShieldCard: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                Text("Flow Shield")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(panelColors.textPrimary)
+                Spacer()
+                Button {
+                    vm.setFocusModeEnabled(!vm.focusModeEnabled)
+                } label: {
+                    Text(vm.focusModeEnabled ? "Calm Mute On" : "Calm Mute Off")
+                        .font(.system(size: 10, weight: .medium))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(vm.focusModeEnabled ? purpleAccent.opacity(0.16) : subtleFill)
+                        )
+                        .foregroundStyle(vm.focusModeEnabled ? purpleAccent : panelColors.textMuted)
+                }
+                .buttonStyle(.plain)
+                .help("Silence routine completion notifications during flow")
+            }
+
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(vm.focusTimer.formattedRemaining)
+                        .font(skin.mono(26, weight: .bold).monospacedDigit())
+                        .foregroundStyle(panelColors.textPrimary)
+                    if vm.focusTimer.batchedInboxCount > 0 {
+                        Text("\(vm.focusTimer.batchedInboxCount) batched in inbox")
+                            .font(skin.mono(9, weight: .medium))
+                            .foregroundStyle(purpleAccent)
+                    } else {
+                        Text(vm.focusTimer.isRunning ? "deep flow active" : "\(vm.focusTimer.durationMinutes)m focus block")
+                            .font(skin.mono(9, weight: .medium))
+                            .foregroundStyle(panelColors.textMuted)
+                    }
+                }
+
+                Spacer()
+
+                HStack(spacing: 4) {
+                    ForEach([25, 50, 90], id: \.self) { mins in
+                        let selected = vm.focusTimer.durationMinutes == mins
+                        Button {
+                            vm.resetFocusTimer(minutes: mins)
+                        } label: {
+                            Text("\(mins)m")
+                                .font(skin.mono(9, weight: selected ? .bold : .medium))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 4)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(selected ? purpleAccent.opacity(0.18) : auroraMuted.opacity(0.08))
+                                )
+                                .foregroundStyle(selected ? purpleAccent : panelColors.textMuted)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Button {
+                    if vm.focusTimer.isRunning {
+                        vm.pauseFocusTimer()
+                    } else {
+                        vm.startFocusTimer()
+                    }
+                } label: {
+                    Image(systemName: vm.focusTimer.isRunning ? "pause.fill" : "play.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .frame(width: 28, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(purpleAccent.opacity(0.20))
+                        )
+                        .foregroundStyle(purpleAccent)
+                }
+                .buttonStyle(.plain)
+                .help(vm.focusTimer.isRunning ? "Pause focus block" : "Start focus block")
+
+                Button {
+                    vm.resetFocusTimer()
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 10, weight: .bold))
+                        .frame(width: 26, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(auroraMuted.opacity(0.10))
+                        )
+                        .foregroundStyle(panelColors.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Reset focus timer")
+            }
+
+            // Thin progress rail
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(auroraMuted.opacity(0.12))
+                    Capsule()
+                        .fill(purpleAccent)
+                        .frame(width: max(0, geo.size.width * vm.focusTimer.progress))
+                }
+            }
+            .frame(height: 3)
+
+            AuroraDashedDivider()
+
+            // Procedural ambient soundscape controls
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    ForEach(AmbientSoundscape.allCases, id: \.self) { soundscape in
+                        let selected = vm.ambientSoundscape == soundscape
+                        Button {
+                            vm.setAmbientSoundscape(soundscape)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: soundscape.icon)
+                                    .font(.system(size: 9, weight: .semibold))
+                                Text(soundscape.label)
+                                    .font(skin.mono(9, weight: selected ? .bold : .medium))
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(selected ? panelColors.accent.opacity(0.16) : auroraMuted.opacity(0.06))
+                            )
+                            .foregroundStyle(selected ? panelColors.accent : panelColors.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                    Button {
+                        vm.toggleAmbientAudio()
+                    } label: {
+                        Image(systemName: vm.ambientPlaying ? "stop.fill" : "waveform")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 24, height: 24)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill((vm.ambientPlaying ? panelColors.accent : auroraMuted).opacity(0.14))
+                            )
+                            .foregroundStyle(vm.ambientPlaying ? panelColors.accent : panelColors.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(vm.ambientPlaying ? "Stop ambient audio" : "Play ambient audio")
+                }
+
+                if vm.ambientSoundscape != .silence {
+                    HStack(spacing: 8) {
+                        Image(systemName: "speaker.wave.1")
+                            .font(.system(size: 9))
+                            .foregroundStyle(panelColors.textMuted)
+                        Slider(
+                            value: Binding(
+                                get: { vm.ambientVolume },
+                                set: { vm.setAmbientVolume($0) }
+                            ),
+                            in: 0.05...1.0
+                        )
+                        .controlSize(.mini)
+                        .tint(panelColors.accent)
+                        Text("\(Int((vm.ambientVolume * 100).rounded()))%")
+                            .font(skin.mono(9, weight: .medium).monospacedDigit())
+                            .foregroundStyle(panelColors.textMuted)
+                            .frame(width: 30, alignment: .trailing)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .ritualDataCard(themeColors: panelColors, emphasis: purpleAccent, radius: 12)
+    }
+
+    // MARK: - Daily Vibe Digest Card
+
+    private var dailyDigestCard: some View {
+        let digest = vm.dailyVibeDigest
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Daily Digest")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(panelColors.textPrimary)
+                Spacer()
+                Text(digest.dateLabel)
+                    .font(skin.mono(10, weight: .regular).monospacedDigit())
+                    .foregroundStyle(panelColors.textMuted)
+            }
+
+            HStack(spacing: 12) {
+                digestMetric("DELIVERED", value: "\(digest.deliveredCount)", tint: auroraGreen)
+                digestMetric("IDEAS", value: "\(digest.ideasCount)", tint: auroraAmber)
+                digestMetric("OPEN", value: "\(digest.openSessionsCount)", tint: panelColors.accent)
+                Spacer()
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(formatCost(digest.todayCostUSD))
+                        .font(skin.mono(12, weight: .bold).monospacedDigit())
+                        .foregroundStyle(panelColors.accent)
+                    Text(formatCount(digest.todayTokens))
+                        .font(skin.mono(9, weight: .medium).monospacedDigit())
+                        .foregroundStyle(panelColors.textMuted)
+                }
+            }
+
+            if !digest.projectsTouched.isEmpty {
+                Text("Projects: \(digest.projectsTouched.joined(separator: " · "))")
+                    .font(skin.mono(9, weight: .medium))
+                    .foregroundStyle(panelColors.textSecondary)
+                    .lineLimit(1)
+            }
+
+            if digest.highlights.isEmpty {
+                Text("No completed deliveries yet today — press ⌥Space to delegate.")
+                    .font(skin.mono(10, weight: .medium))
+                    .foregroundStyle(panelColors.textMuted)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(digest.highlights.prefix(4).enumerated()), id: \.offset) { _, line in
+                        Text("• \(line)")
+                            .font(skin.mono(10, weight: .medium))
+                            .foregroundStyle(panelColors.textPrimary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    vm.copyDailyDigestMarkdown()
+                } label: {
+                    Label("Copy Markdown", systemImage: "doc.on.doc")
+                        .font(skin.mono(10, weight: .bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(auroraGreen.opacity(0.14))
+                        )
+                        .foregroundStyle(auroraGreen)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    vm.openTodayDailyMemoryFile()
+                } label: {
+                    Label("Open Log", systemImage: "doc.text")
+                        .font(skin.mono(10, weight: .semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(auroraMuted.opacity(0.10))
+                        )
+                        .foregroundStyle(panelColors.textSecondary)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+            }
+        }
+        .padding(14)
+        .ritualDataCard(themeColors: panelColors, emphasis: auroraGreen, radius: 12)
+    }
+
+    private func digestMetric(_ label: String, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value)
+                .font(skin.mono(14, weight: .bold).monospacedDigit())
+                .foregroundStyle(tint)
+            Text(label)
+                .font(skin.mono(8, weight: .semibold))
+                .tracking(0.8)
+                .foregroundStyle(panelColors.textMuted)
+        }
+    }
+
+    private func controlToggleButton(
+        icon: String,
+        label: String,
+        active: Bool,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4.5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .medium))
+                if !label.isEmpty {
+                    Text(label)
+                        .font(.system(size: 11, weight: active ? .semibold : .medium))
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, label.isEmpty ? 9 : 10)
+            .frame(maxWidth: label.isEmpty ? nil : .infinity)
+            .frame(height: 28)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(active ? tint.opacity(0.14) : subtleFill)
+            )
+            .foregroundStyle(active ? tint : panelColors.textSecondary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Active Sentinel & Inbox Card (Always accessible even if floating pet is hidden)
+
+    private var sentinelInboxCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(vm.blockedSessionCount > 0 ? "Needs Attention" : "Inbox")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(vm.blockedSessionCount > 0 ? auroraAmber : panelColors.textPrimary)
+                Spacer()
+                if vm.inboxUnreadCount > 0 {
+                    Button("Clear") {
+                        vm.dismissAllInboxItems()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(panelColors.textMuted)
+                }
+            }
+
+            // Blocked sessions pinned first
+            ForEach(vm.blockedSessions.prefix(3)) { session in
+                Button {
+                    vm.openCompanionTask(session)
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(session.attention.badge)
+                            .font(skin.mono(8, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill((session.attention == .errorLoop ? auroraRed : auroraAmber).opacity(0.16))
+                            )
+                            .foregroundStyle(session.attention == .errorLoop ? auroraRed : auroraAmber)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(session.projectName)
+                                .font(skin.mono(10, weight: .bold))
+                                .foregroundStyle(panelColors.textPrimary)
+                                .lineLimit(1)
+                            Text(session.liveStatusLine ?? session.displayTitle)
+                                .font(skin.mono(10, weight: .medium))
+                                .foregroundStyle(panelColors.textSecondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.up.forward")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(panelColors.accent)
+                    }
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(auroraAmber.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Active delegations
+            ForEach(vm.activeDelegationTasks.prefix(3)) { task in
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .scaleEffect(0.55)
+                        .frame(width: 14, height: 14)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(task.resolvedSkill.label) · \(task.projectName)")
+                            .font(skin.mono(9, weight: .bold))
+                            .foregroundStyle(panelColors.accent)
+                        Text(task.outputSummary ?? task.compactPrompt)
+                            .font(skin.mono(10, weight: .medium))
+                            .foregroundStyle(panelColors.textPrimary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Button {
+                        vm.cancelDelegation(id: task.id)
+                    } label: {
+                        Image(systemName: "xmark.circle")
+                            .font(.system(size: 12))
+                            .foregroundStyle(panelColors.textMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Cancel")
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(panelColors.accent.opacity(0.06)))
+            }
+
+            // Unread completed inbox items
+            if !vm.unreadInboxItems.isEmpty {
+                if !vm.blockedSessions.isEmpty || !vm.activeDelegationTasks.isEmpty {
+                    AuroraDashedDivider()
+                }
+                ForEach(vm.unreadInboxItems.prefix(4)) { item in
+                    menuInboxRow(item)
+                }
+            }
+        }
+        .padding(14)
+        .ritualDataCard(
+            themeColors: panelColors,
+            emphasis: vm.blockedSessionCount > 0 ? auroraAmber : panelColors.accent,
+            radius: 12
+        )
+    }
+
+    private func menuInboxRow(_ item: InboxItem) -> some View {
+        let tint: Color = item.status == .failed ? auroraRed : (item.status == .idea ? auroraAmber : auroraGreen)
+        let isExpanded = vm.expandedInboxIds.contains(item.id)
+        let expandableBody: String? = {
+            var blocks: [String] = []
+            if let branch = item.branchName, !branch.isEmpty {
+                blocks.append("Branch: \(branch)")
+            }
+            if let msg = item.draftCommitMessage, !msg.isEmpty {
+                blocks.append("Commit Draft:\n\(msg)")
+            }
+            if let prTitle = item.draftPRTitle, !prTitle.isEmpty {
+                blocks.append("PR Title: \(prTitle)")
+            }
+            if let prBody = item.draftPRBody, !prBody.isEmpty {
+                blocks.append("PR Body:\n\(prBody)")
+            } else if let detail = item.detail?.trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty {
+                blocks.append(String(detail.prefix(1200)))
+            }
+            return blocks.isEmpty ? nil : blocks.joined(separator: "\n\n")
+        }()
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(item.status.badge)
+                    .font(skin.mono(8, weight: .bold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(tint.opacity(0.14)))
+                    .foregroundStyle(tint)
+                Text("\(item.projectName) · \(item.engineLabel)")
+                    .font(skin.mono(9, weight: .medium))
+                    .foregroundStyle(panelColors.textMuted)
+                    .lineLimit(1)
+                Spacer()
+                if expandableBody != nil {
+                    Button {
+                        vm.toggleInboxExpanded(id: item.id)
+                    } label: {
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(panelColors.textMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .help(isExpanded ? "Collapse detail" : "Inspect full detail")
+                }
+
+                Button {
+                    vm.copyInboxItem(item)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                        .font(.system(size: 10))
+                        .foregroundStyle(panelColors.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Copy summary")
+
+                if item.externalURL != nil {
+                    Button {
+                        vm.openInboxExternalURL(item)
+                    } label: {
+                        Image(systemName: "arrow.up.right.square")
+                            .font(.system(size: 10))
+                            .foregroundStyle(panelColors.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open CI run in browser")
+                }
+
+                if item.worktreePath != nil || item.logPath != nil {
+                    Button {
+                        vm.openInboxItemLocation(item)
+                    } label: {
+                        Image(systemName: "folder")
+                            .font(.system(size: 10))
+                            .foregroundStyle(panelColors.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open worktree or log")
+                }
+
+                if item.worktreePath != nil {
+                    Button {
+                        vm.cleanupInboxWorktree(item)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 10))
+                            .foregroundStyle(auroraRed.opacity(0.85))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove isolated worktree & dismiss")
+                }
+
+                Button {
+                    vm.dismissInboxItem(id: item.id)
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(auroraGreen)
+                }
+                .buttonStyle(.plain)
+                .help("Mark reviewed")
+            }
+
+            Button {
+                if expandableBody != nil {
+                    vm.toggleInboxExpanded(id: item.id)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(skin.display(12, weight: .semibold))
+                        .foregroundStyle(panelColors.textPrimary)
+                        .lineLimit(isExpanded ? 3 : 1)
+
+                    Text(item.diffStat ?? item.summary)
+                        .font(skin.mono(10, weight: .medium))
+                        .foregroundStyle(panelColors.textSecondary)
+                        .lineLimit(isExpanded ? 4 : 2)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded, let bodyText = expandableBody {
+                ScrollView {
+                    Text(bodyText)
+                        .font(skin.mono(9.5, weight: .regular))
+                        .foregroundStyle(panelColors.textSecondary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 120)
+                .padding(8)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.black.opacity(0.22))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(panelColors.cardBorder, lineWidth: 1)
+                )
+            }
+
+            if item.hasCommitDraft || item.hasPRDraft || item.worktreePath != nil || item.status == .failed || item.kind == .sessionCompleted {
+                HStack(spacing: 6) {
+                    if item.kind == .sessionCompleted && !item.projectPath.isEmpty {
+                        Button {
+                            vm.wrapInboxProject(item)
+                        } label: {
+                            Text("Wrap")
+                                .font(skin.mono(9, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(panelColors.accent.opacity(0.14))
+                                )
+                                .foregroundStyle(panelColors.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Draft commit message & PR description")
+                    }
+
+                    if item.status == .failed && item.kind == .delegationResult {
+                        Button {
+                            vm.retryInboxItem(item)
+                        } label: {
+                            Text("Retry")
+                                .font(skin.mono(9, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(auroraAmber.opacity(0.16))
+                                )
+                                .foregroundStyle(auroraAmber)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Retry delegated task")
+                    }
+
+                    if item.worktreePath != nil && item.branchName != nil {
+                        Button {
+                            vm.mergeInboxWorktree(item)
+                        } label: {
+                            Text("Merge Branch")
+                                .font(skin.mono(9, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(auroraGreen.opacity(0.16))
+                                )
+                                .foregroundStyle(auroraGreen)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Merge isolated worktree branch into current branch (requires clean tree)")
+                    }
+
+                    if item.hasCommitDraft {
+                        Button {
+                            vm.confirmInboxCommit(item)
+                        } label: {
+                            Text("Confirm Commit")
+                                .font(skin.mono(9, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(panelColors.accent.opacity(0.16))
+                                )
+                                .foregroundStyle(panelColors.accent)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Stage & commit with drafted message")
+
+                        Button {
+                            vm.copyInboxCommit(item)
+                        } label: {
+                            Text("Copy Msg")
+                                .font(skin.mono(9, weight: .semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(auroraMuted.opacity(0.10))
+                                )
+                                .foregroundStyle(panelColors.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if item.hasPRDraft {
+                        Button {
+                            vm.copyInboxPR(item)
+                        } label: {
+                            Text("Copy PR")
+                                .font(skin.mono(9, weight: .semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(auroraMuted.opacity(0.10))
+                                )
+                                .foregroundStyle(panelColors.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
     // MARK: - Claude Usage
 
     private func claudeUsageCard(_ usage: ClaudeUsageSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Header
-            HStack(spacing: 8) {
-                Image(systemName: "brain.head.profile")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(panelColors.accent)
-                Text("CLAUDE USAGE")
-                    .font(skin.mono(12, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(panelColors.textSecondary)
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Claude Code")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(panelColors.textPrimary)
                 Spacer()
-                Text("LOCAL")
-                    .font(skin.mono(9, weight: .bold))
-                    .tracking(1.0)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(panelColors.accent.opacity(0.10))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .strokeBorder(panelColors.accent.opacity(0.25), lineWidth: 1)
-                    )
-                    .foregroundStyle(panelColors.accent)
+                Text("Local")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(panelColors.textMuted)
             }
 
-            // TODAY hero
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("TODAY")
-                    .font(skin.mono(9, weight: .bold))
-                    .tracking(1.0)
-                    .foregroundStyle(panelColors.accent.opacity(0.7))
-                Spacer()
                 Text(formatCost(usage.today.costUSD))
-                    .font(skin.mono(20, weight: .bold).monospacedDigit())
-                    .foregroundStyle(panelColors.accent)
-                Text("/ \(formatCount(usage.today.totalTokens))")
-                    .font(skin.mono(11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(panelColors.textSecondary)
-            }
-
-            // WEEK + MONTH compact summary
-            HStack(spacing: 0) {
-                claudeUsagePeriod("WEEK", window: usage.week)
+                    .font(skin.mono(22, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(panelColors.textPrimary)
+                Text("today · \(formatCount(usage.today.totalTokens))")
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundStyle(panelColors.textMuted)
                 Spacer()
-                claudeUsagePeriod("MONTH", window: usage.month)
             }
 
-            // Per-model breakdown for the week window
+            HStack(spacing: 16) {
+                claudeUsagePeriod("7d", window: usage.week)
+                claudeUsagePeriod("30d", window: usage.month)
+                Spacer()
+            }
+
             if !usage.week.models.isEmpty {
-                VStack(spacing: 7) {
+                VStack(spacing: 6) {
                     AuroraDashedDivider()
                     ForEach(usage.week.models) { model in
                         claudeUsageModelRow(model)
@@ -668,41 +1446,38 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(16)
-        .ritualDataCard(themeColors: panelColors, emphasis: panelColors.accent, radius: 18)
+        .padding(14)
+        .ritualDataCard(themeColors: panelColors, emphasis: panelColors.accent, radius: 12)
     }
 
     private func claudeUsagePeriod(_ label: String, window: ClaudeUsageWindow) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(label)
-                .font(skin.mono(9, weight: .medium))
-                .tracking(1.0)
+                .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(panelColors.textMuted)
-            HStack(spacing: 4) {
-                Text(formatCost(window.costUSD))
-                    .font(skin.mono(12, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(panelColors.textSecondary)
-                Text(formatCount(window.totalTokens))
-                    .font(skin.mono(9, weight: .medium).monospacedDigit())
-                    .foregroundStyle(panelColors.textMuted)
-            }
+            Text(formatCost(window.costUSD))
+                .font(skin.mono(11.5, weight: .semibold).monospacedDigit())
+                .foregroundStyle(panelColors.textSecondary)
+            Text(formatCount(window.totalTokens))
+                .font(skin.mono(10, weight: .regular).monospacedDigit())
+                .foregroundStyle(panelColors.textMuted)
         }
     }
 
     private func claudeUsageModelRow(_ model: ClaudeModelUsage) -> some View {
         HStack(spacing: 8) {
             Text(shortClaudeModelName(model.model))
-                .font(skin.mono(10, weight: .medium))
+                .font(skin.mono(10.5, weight: .regular))
                 .foregroundStyle(panelColors.textSecondary)
                 .lineLimit(1)
             Spacer()
             Text(formatCost(model.costUSD))
-                .font(skin.mono(10, weight: .semibold).monospacedDigit())
-                .foregroundStyle(panelColors.accent)
+                .font(skin.mono(10.5, weight: .medium).monospacedDigit())
+                .foregroundStyle(panelColors.textPrimary)
             Text(formatCount(model.totalTokens))
-                .font(skin.mono(9, weight: .medium).monospacedDigit())
+                .font(skin.mono(9.5, weight: .regular).monospacedDigit())
                 .foregroundStyle(panelColors.textMuted)
-                .frame(width: 48, alignment: .trailing)
+                .frame(width: 46, alignment: .trailing)
         }
     }
 
@@ -725,34 +1500,6 @@ struct ContentView: View {
 
     private func codexUsageSection(_ snapshot: CodexRateLimitSnapshot) -> some View {
         CodexQuotaCard(snapshot: snapshot, themeColors: panelColors)
-    }
-
-    private var providersSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: "flame")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(redAccent.opacity(0.7))
-                Text("OFFERINGS")
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(panelColors.textSecondary)
-                Spacer()
-            }
-            .padding(.horizontal, 4)
-
-            ForEach(vm.providers) { provider in
-                ProviderCard(
-                    provider: provider,
-                    themeColors: panelColors,
-                    testState: provider.capacityData.map { vm.testStates[$0.id] ?? .idle } ?? .idle
-                ) {
-                    if let cap = provider.capacityData {
-                        Task { await vm.runTest(accountId: cap.id) }
-                    }
-                }
-            }
-        }
-        .ritualSection(themeColors: panelColors, accent: panelColors.accent)
     }
 
 }
@@ -790,9 +1537,19 @@ struct CompanionCard: View {
                             )
                             .foregroundStyle(panelColors.accent)
 
-                        Text("\(vm.weightedUtil)% util")
-                            .font(skin.mono(11, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(skin.textMuted)
+                        if vm.blockedSessionCount > 0 {
+                            Text("!\(vm.blockedSessionCount) blocked")
+                                .font(skin.mono(10, weight: .bold).monospacedDigit())
+                                .foregroundStyle(auroraAmber)
+                        } else if vm.inboxUnreadCount > 0 {
+                            Text("\(vm.inboxUnreadCount) in inbox")
+                                .font(skin.mono(10, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(auroraGreen)
+                        } else if let todayCost = vm.claudeUsage?.today.costUSD, todayCost > 0 {
+                            Text("\(formatCost(todayCost)) today")
+                                .font(skin.mono(10, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(skin.textMuted)
+                        }
                     }
 
                     Text(vm.companionHeadline)
@@ -841,12 +1598,12 @@ struct CompanionCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .onTapGesture {
-            Task { await vm.refreshSessionPulse() }
+            QuickDelegateWindowController.shared.show(vm: vm)
         }
         .contextMenu {
             CompanionPersonaActions(vm: vm)
         }
-        .help("Tap to sniff for fresh session activity")
+        .help("Tap to delegate a task (⌥Space)")
     }
 
     @ViewBuilder
@@ -928,46 +1685,32 @@ struct CompanionPersonaMenu: View {
     var accent: Color? = nil
     var isProminent = false
 
-    private var menuAccent: Color {
-        accent ?? vm.themeColors.accent
-    }
-
     private var skin: EACCThemeColors { vm.panelThemeColors }
+    private var isLight: Bool { vm.selectedTheme == .voidTheme }
 
     var body: some View {
         Menu {
             CompanionPersonaActions(vm: vm)
         } label: {
-            HStack(spacing: isProminent ? 6 : 5) {
-                Text(vm.companionPersonaMode.badge)
-                    .font(skin.mono(isProminent ? 11 : 10, weight: .bold))
-                    .tracking(isProminent ? 1.0 : 0.8)
-                    // Names like "PET LAUGHING MAN" are longer than the old codes;
-                    // shrink to fit rather than overflow the compact header.
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(vm.companionPetAccent)
+                    .frame(width: 6, height: 6)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: isProminent ? 8 : 7, weight: .bold))
-                    .foregroundStyle(skin.textMuted)
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(skin.textSecondary)
             }
-            .padding(.horizontal, isProminent ? 10 : 8)
-            .padding(.vertical, isProminent ? 7 : 5)
-            .background {
-                RoundedRectangle(cornerRadius: isProminent ? 9 : 8, style: .continuous)
-                    .fill(auroraMuted.opacity(0.06))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: isProminent ? 9 : 8, style: .continuous)
-                    .strokeBorder(auroraMuted.opacity(0.14), lineWidth: 1)
-            }
-            // Design keeps this control neutral so it never competes with the
-            // accent-colored status content.
-            .foregroundStyle(skin.textSecondary)
+            .padding(.horizontal, 7)
+            .frame(height: 22)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isLight ? Color.black.opacity(0.05) : Color.white.opacity(0.07))
+            )
         }
         .menuStyle(.borderlessButton)
-        // The label draws its own chevron; the system indicator doubled it.
         .menuIndicator(.hidden)
-        .help("Switch companion")
+        .tint(skin.textSecondary)
+        .help("Switch theme & companion (\(vm.companionPersonaMode.label))")
     }
 }
 
@@ -1272,7 +2015,7 @@ private struct CyberSignalPetView: View {
             // Layer 2: Rotating text ring. A TimelineView drives the angle from
             // accumulated phase so its speed can follow the concurrent task
             // count without snapping. Only this Image re-evaluates per frame.
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !hasMotion)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !hasMotion)) { timeline in
                 Image(nsImage: Self.ringTextImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -1439,476 +2182,6 @@ private struct CyberSignalPetView: View {
     }
 }
 
-// MARK: - Provider Card (Unified)
-
-
-struct ProviderCard: View {
-    let provider: ProviderSummary
-    let themeColors: EACCThemeColors
-    let testState: TestState
-    let onTest: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            cardHeader
-            if let stats = provider.personalStats {
-                tributeSection(stats)
-            }
-            if let cap = provider.capacityData {
-                if provider.personalStats != nil {
-                    sectionDivider
-                }
-                capacitySection(cap)
-            }
-            if provider.capacityData == nil && provider.personalStats == nil {
-                unavailableBadge
-            }
-            if provider.capacityData != nil {
-                testSection
-            }
-        }
-        .padding(12)
-        .ritualDataCard(themeColors: themeColors, emphasis: platformEmphasis, radius: 12)
-    }
-
-    // MARK: - Header
-
-    private var cardHeader: some View {
-        HStack(spacing: 8) {
-            Image(systemName: provider.icon)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(platformGradient)
-                .frame(width: 20)
-            HStack(spacing: 4) {
-                Text(provider.name)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(themeColors.textPrimary)
-                    .lineLimit(1)
-                if provider.platform == "anthropic" {
-                    Text("// SYMBIONT")
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(themeColors.textMuted)
-                }
-            }
-            Spacer()
-            primaryMetric
-        }
-    }
-
-    @ViewBuilder
-    private var primaryMetric: some View {
-        if let stats = provider.personalStats {
-            Text(stats.formattedTotalCost)
-                .font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(purpleAccent)
-        } else if let cap = provider.capacityData {
-            let util = cap.maxUtilization
-            Text("\(util)%")
-                .font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(ritualColorForUtil(util, accent: themeColors.accent))
-        }
-    }
-
-    private static let brandGold = Color(red: 1.0, green: 0.78, blue: 0.2)
-
-    private var platformEmphasis: Color {
-        switch provider.platform {
-        case "openai":
-            return Self.brandGold
-        case "anthropic":
-            return purpleAccent
-        case "antigravity":
-            return themeColors.accent
-        default:
-            return themeColors.accent
-        }
-    }
-
-    private var platformGradient: some ShapeStyle {
-        switch provider.platform {
-        case "openai":
-            return AnyShapeStyle(
-                .linearGradient(
-                    colors: [Self.brandGold, Self.brandGold.opacity(0.6)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-        case "anthropic":
-            return AnyShapeStyle(
-                .linearGradient(
-                    colors: [purpleAccent, purpleAccent.opacity(0.5)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-        case "antigravity":
-            return AnyShapeStyle(
-                .linearGradient(
-                    colors: [themeColors.accent, themeColors.accent.opacity(0.5)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing))
-        default:
-            return AnyShapeStyle(.secondary)
-        }
-    }
-
-    // MARK: - TRIBUTE Section
-
-    private func tributeSection(_ stats: ClaudeStats) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("TRIBUTE")
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(themeColors.textMuted)
-
-            if stats.dailyCostLimit > 0 {
-                costBar(label: "Today", current: stats.dailyCost, limit: stats.dailyCostLimit)
-            } else {
-                tributeRow(label: "Today", cost: stats.dailyCost)
-            }
-
-            if stats.weeklyOpusCostLimit > 0 {
-                costBar(label: "Opus/wk", current: stats.weeklyOpusCost, limit: stats.weeklyOpusCostLimit)
-            } else if stats.weeklyOpusCost > 0 {
-                tributeRow(label: "Opus/wk", cost: stats.weeklyOpusCost)
-            }
-
-            tributeRow(label: "Total", cost: stats.totalCost)
-
-            HStack(spacing: 4) {
-                Label("\(stats.totalRequests) reqs", systemImage: "arrow.up.arrow.down")
-                Text("\u{00B7}")
-                Label(formatTokens(stats.totalTokens), systemImage: "text.word.spacing")
-                Spacer()
-            }
-            .font(.system(size: 10))
-            .foregroundStyle(themeColors.textMuted)
-        }
-    }
-
-    private func tributeRow(label: String, cost: Double) -> some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(themeColors.textMuted)
-                .frame(width: 50, alignment: .trailing)
-            Text(String(format: "$%.2f", cost))
-                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(themeColors.textSecondary)
-            Spacer()
-        }
-    }
-
-    private func costBar(label: String, current: Double, limit: Double) -> some View {
-        let pct = limit > 0 ? min(current / limit, 1.0) : 0
-        let utilInt = Int((pct * 100).rounded())
-        return HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(themeColors.textMuted)
-                .frame(width: 50, alignment: .trailing)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(themeColors.cardBorder.opacity(0.45))
-                    if pct > 0 {
-                        Capsule()
-                            .fill(ritualBarGradient(utilInt))
-                            .frame(width: max(4, geo.size.width * CGFloat(pct)))
-                    }
-                }
-            }
-            .frame(height: 5)
-            Text(String(format: "$%.2f", current))
-                .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(ritualColorForUtil(utilInt, accent: themeColors.accent))
-                .frame(width: 50, alignment: .trailing)
-            Text("/ $\(String(format: "%.0f", limit))")
-                .font(.system(size: 9).monospacedDigit())
-                .foregroundStyle(themeColors.textMuted)
-                .frame(width: 40, alignment: .leading)
-        }
-    }
-
-    private func ritualBarGradient(_ util: Int) -> some ShapeStyle {
-        let c = ritualColorForUtil(util, accent: themeColors.accent)
-        return AnyShapeStyle(
-            .linearGradient(
-                colors: [c.opacity(0.5), c],
-                startPoint: .leading, endPoint: .trailing))
-    }
-
-    // MARK: - CAPACITY Section
-
-    @ViewBuilder
-    private func capacitySection(_ cap: AccountWithUsage) -> some View {
-        if let usage = cap.usage {
-            VStack(alignment: .leading, spacing: 6) {
-                if provider.personalStats != nil {
-                    Text("CAPACITY")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(themeColors.textMuted)
-                }
-                capacityContent(usage)
-            }
-        } else {
-            unavailableBadge
-        }
-    }
-
-    @ViewBuilder
-    private func capacityContent(_ usage: UsageData) -> some View {
-        switch usage {
-        case .openai(let fh, let sd):
-            VStack(spacing: 6) {
-                UtilRow(label: "5h", util: fh.utilization, remaining: fh.remainingSeconds, themeColors: themeColors)
-                UtilRow(label: "7d", util: sd.utilization, remaining: sd.remainingSeconds, themeColors: themeColors)
-                if fh.requests > 0 || sd.requests > 0 {
-                    HStack(spacing: 4) {
-                        Label("\(fh.requests) reqs", systemImage: "arrow.up.arrow.down")
-                        Text("\u{00B7}")
-                        Label(formatTokens(fh.tokens), systemImage: "text.word.spacing")
-                        Spacer()
-                    }
-                    .font(.system(size: 10))
-                    .foregroundStyle(themeColors.textMuted)
-                }
-            }
-        case .antigravity(let fh, let models, let tier, let credits):
-            VStack(alignment: .leading, spacing: 6) {
-                if !tier.isEmpty {
-                    HStack(spacing: 6) {
-                        Text(tier)
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(themeColors.accent.opacity(0.1)))
-                            .foregroundStyle(themeColors.accent)
-                        Text("Credits: \(credits)")
-                            .font(.system(size: 10))
-                            .foregroundStyle(themeColors.textMuted)
-                    }
-                }
-                UtilRow(label: "5h", util: fh.utilization, remaining: fh.remainingSeconds, themeColors: themeColors)
-
-                let active = models.filter { $0.utilization > 0 }
-                let idle = models.filter { $0.utilization == 0 }
-
-                ForEach(active) { m in
-                    ModelRow(model: m, themeColors: themeColors)
-                }
-
-                if !idle.isEmpty {
-                    Text("\(idle.count) models at 0%")
-                        .font(.system(size: 10))
-                        .foregroundStyle(themeColors.textMuted)
-                        .padding(.top, 2)
-                }
-            }
-        }
-    }
-
-    // MARK: - Shared
-
-    private var sectionDivider: some View {
-        Rectangle()
-            .fill(
-                LinearGradient(
-                    colors: [
-                        .clear,
-                        platformEmphasis.opacity(0.22),
-                        themeColors.cardBorder.opacity(0.9),
-                        .clear
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .frame(height: 1)
-            .padding(.vertical, 2)
-    }
-
-    private var unavailableBadge: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(.orange)
-            Text("Offering data unavailable")
-                .font(.system(size: 11))
-                .foregroundStyle(themeColors.textSecondary)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(
-            Capsule()
-                .fill(themeColors.cardBorder.opacity(0.35))
-        )
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private var testSection: some View {
-        switch testState {
-        case .idle:
-            HStack {
-                Spacer()
-                Button {
-                    onTest()
-                } label: {
-                    Label("Test", systemImage: "play.fill")
-                        .font(.system(size: 10, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(themeColors.textSecondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    platformEmphasis.opacity(0.16),
-                                    themeColors.cardBorder.opacity(0.45)
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                )
-            }
-        case .testing:
-            HStack {
-                Spacer()
-                ProgressView()
-                    .scaleEffect(0.6)
-                    .frame(width: 14, height: 14)
-                Text("Probing...")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(themeColors.textSecondary)
-            }
-        case .success(let model, let text):
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 4) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(themeColors.accent)
-                        .font(.system(size: 11))
-                    Text(model)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(themeColors.textSecondary)
-                }
-                Text(text)
-                    .font(.system(size: 10))
-                    .foregroundStyle(themeColors.textMuted)
-                    .lineLimit(2)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(platformEmphasis.opacity(0.08)))
-            .transition(.opacity.combined(with: .scale(scale: 0.95)))
-        case .failure(let error):
-            HStack(spacing: 4) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(redAccent)
-                    .font(.system(size: 11))
-                Text(error)
-                    .font(.system(size: 10))
-                    .foregroundStyle(themeColors.textSecondary)
-                    .lineLimit(2)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(redAccent.opacity(0.06)))
-            .transition(.opacity.combined(with: .scale(scale: 0.95)))
-        }
-    }
-}
-
-// MARK: - Utilization Row
-
-struct UtilRow: View {
-    let label: String
-    let util: Int
-    let remaining: Int
-    let themeColors: EACCThemeColors
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(themeColors.textMuted)
-                .frame(width: 22, alignment: .trailing)
-            UtilBar(value: util, accent: themeColors.accent)
-            Text("\(util)%")
-                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(ritualColorForUtil(util, accent: themeColors.accent))
-                .frame(width: 36, alignment: .trailing)
-            Text(formatRemaining(remaining))
-                .font(.system(size: 10).monospacedDigit())
-                .foregroundStyle(themeColors.textMuted)
-                .frame(width: 48, alignment: .trailing)
-        }
-    }
-}
-
-// MARK: - Model Row
-
-struct ModelRow: View {
-    let model: ModelQuota
-    let themeColors: EACCThemeColors
-
-    var body: some View {
-        VStack(spacing: 3) {
-            HStack {
-                Text(model.displayName)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(themeColors.textSecondary)
-                    .lineLimit(1)
-                Spacer()
-                let reset = formatResetTime(model.resetTime)
-                if !reset.isEmpty {
-                    Text(reset)
-                        .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(themeColors.textMuted)
-                }
-            }
-            HStack(spacing: 8) {
-                UtilBar(value: model.utilization, accent: themeColors.accent)
-                Text("\(model.utilization)%")
-                    .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(ritualColorForUtil(model.utilization, accent: themeColors.accent))
-                    .frame(width: 32, alignment: .trailing)
-            }
-        }
-    }
-}
-
-// MARK: - Utilization Bar
-
-struct UtilBar: View {
-    let value: Int
-    let accent: Color
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(accent.opacity(0.12))
-                if value > 0 {
-                    Capsule()
-                        .fill(barGradient)
-                        .frame(width: max(4, geo.size.width * CGFloat(value) / 100))
-                }
-            }
-        }
-        .frame(height: 5)
-    }
-
-    private var barGradient: some ShapeStyle {
-        let c = ritualColorForUtil(value, accent: accent)
-        return AnyShapeStyle(
-            .linearGradient(
-                colors: [c.opacity(0.5), c],
-                startPoint: .leading, endPoint: .trailing))
-    }
-}
-
 // MARK: - Codex Quota Card
 
 struct CodexQuotaCard: View {
@@ -1918,80 +2191,40 @@ struct CodexQuotaCard: View {
     private var skin: EACCThemeColors { themeColors }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Image(systemName: "clock")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(themeColors.accent)
-                Text("CODEX USAGE")
-                    .font(skin.mono(12, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(themeColors.textSecondary)
-                Spacer()
-                Text("OFFICIAL")
-                    .font(skin.mono(9, weight: .bold))
-                    .tracking(1.0)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(auroraGreen.opacity(0.10))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .strokeBorder(auroraGreen.opacity(0.25), lineWidth: 1)
-                    )
-                    .foregroundStyle(auroraGreen)
-            }
-
-            HStack(spacing: 10) {
-                Image(systemName: "cube.transparent")
-                    .font(.system(size: 14, weight: .semibold))
-                    .frame(width: 30, height: 30)
-                    .background(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(themeColors.accent.opacity(0.10))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(themeColors.accent.opacity(0.20), lineWidth: 1)
-                    )
-                    .foregroundStyle(themeColors.accent)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Codex account")
-                        .font(skin.display(14, weight: .semibold))
-                        .foregroundStyle(themeColors.textPrimary)
-                    Text(snapshot.limitName ?? snapshot.limitId ?? "codex")
-                        .font(skin.mono(10, weight: .medium))
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Codex Quota")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(themeColors.textPrimary)
+                if let name = snapshot.limitName ?? snapshot.limitId, !name.isEmpty {
+                    Text("· \(name)")
+                        .font(.system(size: 10.5, weight: .regular))
                         .foregroundStyle(skin.textMuted)
                         .lineLimit(1)
                 }
-
                 Spacer()
-
                 if let count = snapshot.resetCreditCount {
                     Text("\(count) resets")
-                        .font(skin.mono(12, weight: .bold).monospacedDigit())
+                        .font(skin.mono(10.5, weight: .semibold).monospacedDigit())
                         .foregroundStyle(themeColors.accent)
                 }
             }
 
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 ForEach(snapshot.windows, id: \.kind.rawValue) { window in
                     quotaWindowRow(window)
                 }
             }
 
             if !snapshot.availableResetCredits.isEmpty {
-                VStack(spacing: 7) {
+                VStack(spacing: 6) {
                     AuroraDashedDivider()
                     ForEach(Array(snapshot.availableResetCredits.prefix(4).enumerated()), id: \.offset) { index, credit in
                         resetCreditRow(index: index, credit: credit)
                     }
                     if snapshot.availableResetCredits.count > 4 {
-                        Text("+\(snapshot.availableResetCredits.count - 4) more reset date ▾")
-                            .font(skin.mono(10, weight: .medium))
+                        Text("+\(snapshot.availableResetCredits.count - 4) more")
+                            .font(.system(size: 10, weight: .regular))
                             .foregroundStyle(skin.textMuted)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -1999,45 +2232,39 @@ struct CodexQuotaCard: View {
                 .padding(.top, snapshot.windows.isEmpty ? 0 : 2)
             } else if (snapshot.resetCreditCount ?? 0) > 0 {
                 Text("Reset valid dates unavailable")
-                    .font(skin.mono(10, weight: .medium))
+                    .font(.system(size: 10, weight: .regular))
                     .foregroundStyle(skin.textMuted)
             }
         }
-        .padding(16)
-        .ritualDataCard(themeColors: themeColors, emphasis: themeColors.accent, radius: 18)
+        .padding(14)
+        .ritualDataCard(themeColors: themeColors, emphasis: themeColors.accent, radius: 12)
     }
 
     private func quotaWindowRow(_ window: CodexRateLimitWindow) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(window.validityLabel) window")
-                    .font(skin.mono(11, weight: .bold))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(skin.textSecondary)
                 Spacer()
-                Text("\(formatPercent(window.remainingPercent))% left")
-                    .font(skin.mono(11, weight: .bold).monospacedDigit())
+                Text("\(formatPercent(window.remainingPercent))%")
+                    .font(skin.mono(11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(remainingColor(window.remainingPercent))
-                Text("· \(formatResetDate(window.resetsAt))")
-                    .font(skin.mono(11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(themeColors.textSecondary)
+                Text("· resets \(formatResetDate(window.resetsAt))")
+                    .font(.system(size: 10.5, weight: .regular))
+                    .foregroundStyle(skin.textMuted)
             }
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(auroraMuted.opacity(0.10))
+                        .fill(auroraMuted.opacity(0.14))
                     Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [themeColors.accent, skin.accentEdge],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(4, geo.size.width * CGFloat(window.remainingPercent) / 100))
+                        .fill(remainingColor(window.remainingPercent))
+                        .frame(width: max(3, geo.size.width * CGFloat(window.remainingPercent) / 100))
                 }
             }
-            .frame(height: 6)
+            .frame(height: 4)
         }
     }
 

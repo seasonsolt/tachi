@@ -1,7 +1,29 @@
+import AppKit
 import SwiftUI
+
+final class TachiAppDelegate: NSObject, NSApplicationDelegate {
+    var onDidFinishLaunching: (@MainActor () -> Void)?
+    private var didFinish = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        didFinish = true
+        let callback = onDidFinishLaunching
+        Task { @MainActor in
+            callback?()
+        }
+    }
+
+    func runWhenReady(_ block: @escaping @MainActor () -> Void) {
+        onDidFinishLaunching = block
+        if didFinish {
+            Task { @MainActor in block() }
+        }
+    }
+}
 
 @main
 struct TachiApp: App {
+    @NSApplicationDelegateAdaptor(TachiAppDelegate.self) private var appDelegate
     private let vm = ViewModel()
 
     // WebSocket sidecar for eacc-screen
@@ -25,7 +47,7 @@ struct TachiApp: App {
             themeWatcher: themeWatcher
         )
 
-        // Connect ViewModel ↔ Bridge for theme sync
+        // Connect ViewModel ↔ Bridge for theme sync & unified data feeds
         vm.bridge = bridge
         bridge.onThemeChanged = { [vm] theme in
             vm.handleExternalThemeChange(theme)
@@ -34,14 +56,46 @@ struct TachiApp: App {
             vm.upsertSource(id: "claude-code", name: "Claude Code", data: data)
         }
 
+        // Single unified session scan feeds both WebSocket (bridge) and native UI (ViewModel)
+        sessionsWatcher.onCodingSessionsChange = { [vm] sessions in
+            Task { @MainActor in
+                vm.applyScannedSessions(sessions)
+            }
+        }
+
         // Connect RecipeRuntime to ViewModel + Bridge
         vm.recipeRuntime = recipeRuntime
         bridge.recipeRuntime = recipeRuntime
 
-        // Native Claude Code token-usage collector (reads ~/.claude/projects
-        // transcripts). Delivered on main by the monitor.
-        claudeUsageMonitor.onUpdate = { [vm] snapshot in
+        // Native Claude Code transcript usage feeds both menu bar card and EACCBridge
+        claudeUsageMonitor.onUpdate = { [vm, bridge] snapshot in
             vm.claudeUsage = snapshot
+            vm.evaluateBudgetAutopilot()
+            bridge.updateClaudeCodeFromUsage(snapshot)
+        }
+
+        // Wire real manual refresh callbacks
+        vm.onManualUsageRefresh = { [claudeUsageMonitor] in
+            claudeUsageMonitor.refresh()
+        }
+        vm.onManualSessionScan = { [sessionsWatcher] in
+            sessionsWatcher.scanNow()
+        }
+        vm.onFloatingPetVisibilityChanged = { [vm] visible in
+            Task { @MainActor in
+                if visible {
+                    FloatingPetWindowController.shared.show(vm: vm)
+                } else {
+                    FloatingPetWindowController.shared.hide()
+                }
+            }
+        }
+        vm.onHotkeyPresetChanged = { [vm] preset in
+            Task { @MainActor in
+                GlobalHotkeyManager.shared.register(preset: preset) {
+                    QuickDelegateWindowController.shared.toggle(vm: vm)
+                }
+            }
         }
 
         // Install default recipes if first run
@@ -55,8 +109,13 @@ struct TachiApp: App {
         recipeRuntime.start()
         claudeUsageMonitor.start()
 
-        Task { @MainActor [vm] in
-            FloatingPetWindowController.shared.show(vm: vm)
+        appDelegate.runWhenReady { [vm] in
+            if vm.floatingPetVisible {
+                FloatingPetWindowController.shared.show(vm: vm)
+            }
+            GlobalHotkeyManager.shared.register(preset: vm.globalHotkeyPreset) {
+                QuickDelegateWindowController.shared.toggle(vm: vm)
+            }
         }
     }
 
@@ -67,12 +126,11 @@ struct TachiApp: App {
             ZStack(alignment: .leading) {
                 Text(vm.menuBarWidthTemplate)
                     .hidden()
-                if vm.isLoading && vm.items.isEmpty && vm.sessions.isEmpty {
+                if vm.isLoading && vm.sessions.isEmpty {
                     Text("\u{23f3}")
                 } else {
                     HStack(spacing: 4) {
-                        // The face gets a slot sized to its widest frame, so
-                        // animation can never nudge the numbers beside it.
+                        // Fixed-width face slot prevents animation from nudging numbers.
                         ZStack {
                             Text(vm.companionPersona.menuFaceWidthSample)
                                 .hidden()
@@ -90,20 +148,14 @@ struct TachiApp: App {
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .seconds(1))
                         vm.advanceMenuAnimation()
+                        vm.tickFocusTimer()
                     }
                 }
                 .task(id: vm.refreshInterval) {
-                    await vm.refresh()
+                    await vm.refreshCodexQuota(force: false)
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .seconds(vm.refreshInterval))
-                        await vm.refresh()
-                    }
-                }
-                .task {
-                    await vm.refreshSessionPulse()
-                    while !Task.isCancelled {
-                        try? await Task.sleep(for: .seconds(vm.sessionRefreshInterval))
-                        await vm.refreshSessionPulse()
+                        await vm.refreshCodexQuota(force: false)
                     }
                 }
         }

@@ -30,7 +30,7 @@ enum EACCThemeName: String, CaseIterable, Codable {
         switch self {
         case .cyber: return .cyberSignal
         case .matrix: return .matrixAgent
-        case .amber: return .cyberSignal
+        case .amber: return .amberEye
         case .voidTheme: return .voidMonolith
         }
     }
@@ -281,7 +281,7 @@ struct OrigamiUnicornPetView: View {
                 .blur(radius: 14)
                 .offset(x: -2, y: 30)
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !hasMotion)) { timeline in
                 ZStack {
                     Ellipse()
                         .fill(accent.opacity(ambientGlowOpacity * 0.22))
@@ -629,7 +629,7 @@ struct MatrixPetView: View {
     private static let columnPhases: [Double] = [0.07, 0.58, 0.33, 0.91, 0.18, 0.72, 0.02, 0.46, 0.83, 0.27]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 18.0)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: !hasMotion)) { timeline in
             let time = hasMotion ? timeline.date.timeIntervalSinceReferenceDate : 0
 
             ZStack {

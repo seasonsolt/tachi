@@ -19,6 +19,9 @@ final class EACCBridge: @unchecked Sendable {
     private var lastMilestoneThreshold = 0
     private var previousTotalTokens = 0
     private var currentTheme: String = "cyber"
+    private var currentFocusState: EACCFocusState?
+    private var hasTranscriptClaudeUsage = false
+    private var tokenRateSamples: [(date: Date, totalTokens: Int)] = []
 
     /// RecipeRuntime integration — dynamic sources feed into token aggregation
     var recipeRuntime: RecipeRuntime? {
@@ -149,6 +152,16 @@ final class EACCBridge: @unchecked Sendable {
         }
     }
 
+    /// Broadcast desktop Flow Shield focus timer state so eacc-screen mirrors it live.
+    func broadcastFocusState(_ focus: EACCFocusState) {
+        lock.lock()
+        currentFocusState = focus
+        lock.unlock()
+        if let data = EACCWSMessage.focusState(focus).jsonData() {
+            wsServer.broadcast(data)
+        }
+    }
+
     // MARK: - Update from API polling (called from ViewModel refresh cycle)
 
     func updateAnthropicAPI(_ data: EACCSourceData) {
@@ -168,9 +181,40 @@ final class EACCBridge: @unchecked Sendable {
     // MARK: - Dynamic source update (from RecipeRuntime)
 
     private func updateDynamicSource(id: String, data: EACCSourceData) {
+        // Avoid double-counting claude-code (already tracked via primary ClaudeUsageMonitor / StatsWatcher).
+        if id == "claude-code" {
+            lock.lock()
+            let hasTranscript = hasTranscriptClaudeUsage
+            if !hasTranscript {
+                claudeCodeSource = data
+            }
+            lock.unlock()
+            if !hasTranscript {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onClaudeCodeChanged?(data)
+                }
+                broadcastTokenUpdate()
+            }
+            return
+        }
+
         lock.lock()
         dynamicSources[id] = data
         lock.unlock()
+        broadcastTokenUpdate()
+    }
+
+    /// Primary transcript-derived Claude Code usage update (exact, deduplicated).
+    func updateClaudeCodeFromUsage(_ snapshot: ClaudeUsageSnapshot) {
+        let sourceData = snapshot.asEACCSourceData()
+        guard sourceData.connected else { return }
+        lock.lock()
+        hasTranscriptClaudeUsage = true
+        claudeCodeSource = sourceData
+        lock.unlock()
+        DispatchQueue.main.async { [weak self] in
+            self?.onClaudeCodeChanged?(sourceData)
+        }
         broadcastTokenUpdate()
     }
 
@@ -178,6 +222,10 @@ final class EACCBridge: @unchecked Sendable {
 
     private func updateClaudeCode(_ data: EACCSourceData) {
         lock.lock()
+        if hasTranscriptClaudeUsage {
+            lock.unlock()
+            return
+        }
         claudeCodeSource = data
         lock.unlock()
         DispatchQueue.main.async { [weak self] in
@@ -207,6 +255,7 @@ final class EACCBridge: @unchecked Sendable {
         let dynamic = dynamicSources
         let sess = sessions
         let theme = currentTheme
+        let focus = currentFocusState
         lock.unlock()
 
         // 1. connected
@@ -235,6 +284,11 @@ final class EACCBridge: @unchecked Sendable {
 
         // 4. theme_change (send current theme to new client)
         if let data = EACCWSMessage.themeChange(theme).jsonData() {
+            wsServer.send(to: conn, data: data)
+        }
+
+        // 5. focus_state (mirror active desktop Flow Shield timer)
+        if let focus, let data = EACCWSMessage.focusState(focus).jsonData() {
             wsServer.send(to: conn, data: data)
         }
     }
@@ -291,13 +345,18 @@ final class EACCBridge: @unchecked Sendable {
     // MARK: - Build aggregated TokenData (matches server.ts buildTokenData)
 
     private func buildTokenData(cc: EACCSourceData, anth: EACCSourceData, oai: EACCSourceData, dynamic: [String: EACCSourceData] = [:]) -> EACCTokenData {
-        let all = [cc, anth, oai] + Array(dynamic.values)
+        let dedupedDynamic = dynamic.filter { $0.key != "claude-code" }
+        let all = [cc, anth, oai] + Array(dedupedDynamic.values)
+        let totalTokens = all.reduce(0) { $0 + $1.totalTokens }
+        let now = Date()
+        let rate = recordAndComputeTokensPerSecond(totalTokens: totalTokens, now: now)
+
         return EACCTokenData(
-            totalTokens: all.reduce(0) { $0 + $1.totalTokens },
+            totalTokens: totalTokens,
             totalCostUSD: all.reduce(0.0) { $0 + $1.costUSD },
             todayTokens: all.reduce(0) { $0 + $1.todayTokens },
             todayCostUSD: all.reduce(0.0) { $0 + $1.todayCostUSD },
-            tokensPerSecond: 0,
+            tokensPerSecond: rate,
             monthTokens: all.reduce(0) { $0 + $1.monthTokens },
             monthCostUSD: all.reduce(0.0) { $0 + $1.monthCostUSD },
             sources: EACCSources(
@@ -305,7 +364,25 @@ final class EACCBridge: @unchecked Sendable {
                 anthropicApi: anth,
                 openaiApi: oai
             ),
-            lastUpdated: Int(Date().timeIntervalSince1970 * 1000)
+            lastUpdated: Int(now.timeIntervalSince1970 * 1000)
         )
+    }
+
+    private func recordAndComputeTokensPerSecond(totalTokens: Int, now: Date) -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let window: TimeInterval = 60
+        tokenRateSamples.append((date: now, totalTokens: totalTokens))
+        tokenRateSamples.removeAll { now.timeIntervalSince($0.date) > window }
+
+        guard let oldest = tokenRateSamples.first,
+              let newest = tokenRateSamples.last
+        else { return 0 }
+
+        let dt = newest.date.timeIntervalSince(oldest.date)
+        let delta = newest.totalTokens - oldest.totalTokens
+        guard dt >= 1.0, delta > 0 else { return 0 }
+        return Double(delta) / dt
     }
 }

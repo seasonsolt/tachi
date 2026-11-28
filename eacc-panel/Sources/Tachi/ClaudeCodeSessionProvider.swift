@@ -146,6 +146,17 @@ private final class ClaudeProjectSessionProvider: CodingSessionProvider {
                     }
                 }
 
+                let insight = SessionAttentionAnalyzer.analyzeClaude(
+                    recentEntries: recentEntries,
+                    status: status,
+                    signal: signal,
+                    lastActivity: trace.lastActivity,
+                    now: now
+                )
+                if insight.attention == .approvalNeeded || insight.attention == .questionAsked {
+                    status = .waitingForInput
+                }
+
                 sessions.append(
                     CodingSession(
                         id: sessionId,
@@ -162,7 +173,9 @@ private final class ClaudeProjectSessionProvider: CodingSessionProvider {
                         signal: signal,
                         pulse: pulse,
                         processAlive: processAlive,
-                        ownerPid: registry.alivePids[sessionId]
+                        ownerPid: registry.alivePids[sessionId],
+                        attention: insight.attention,
+                        liveStatusLine: insight.liveStatusLine
                     ))
             }
         }
@@ -262,82 +275,15 @@ private final class ClaudeProjectSessionProvider: CodingSessionProvider {
     }
 
     private func replySignal(at timestamp: Date, now: Date) -> SessionSignal {
-        now.timeIntervalSince(timestamp) < 18 ? .responding : .awaitingUser
+        SessionProviderSupport.replySignal(at: timestamp, now: now)
     }
 
     private func trace(for signal: SessionSignal, timestamp: Date, now: Date) -> SessionTrace {
-        let age = now.timeIntervalSince(timestamp)
-        let status: SessionStatus
-        let pulse: SessionPulse
-
-        switch signal {
-        case .booting, .reasoning, .tooling:
-            status = age < 90 ? .working : (age < 300 ? .idle : .completed)
-            if age < 10 {
-                pulse = .hot
-            } else if age < 45 {
-                pulse = .warm
-            } else if age < 180 {
-                pulse = .listening
-            } else if age < 300 {
-                pulse = .drowsy
-            } else {
-                pulse = .sleeping
-            }
-        case .responding:
-            status = age < 20 ? .working : (age < 300 ? .waitingForInput : .completed)
-            if age < 10 {
-                pulse = .hot
-            } else if age < 45 {
-                pulse = .warm
-            } else if age < 180 {
-                pulse = .listening
-            } else if age < 300 {
-                pulse = .drowsy
-            } else {
-                pulse = .sleeping
-            }
-        case .awaitingUser:
-            status = age < 600 ? .waitingForInput : .idle
-            pulse = age < 180 ? .listening : (age < 600 ? .drowsy : .sleeping)
-        case .quiet:
-            status = age < 300 ? .idle : .completed
-            pulse = age < 180 ? .drowsy : .sleeping
-        case .completed:
-            status = .completed
-            pulse = .sleeping
-        }
-
-        return SessionTrace(status: status, signal: signal, pulse: pulse, lastActivity: timestamp)
+        SessionProviderSupport.trace(for: signal, timestamp: timestamp, now: now)
     }
 
     private func readRecentJsonlEntries(path: String, limit: Int, maxBytes: UInt64 = 131_072) -> [[String: Any]] {
-        guard let string = readTailString(path: path, maxBytes: maxBytes) else { return [] }
-
-        var results: [[String: Any]] = []
-        for line in string.split(separator: "\n").reversed() {
-            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty,
-                  let raw = trimmed.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: raw) as? [String: Any]
-            else { continue }
-            results.append(json)
-            if results.count == limit { break }
-        }
-        return results
-    }
-
-    private func readTailString(path: String, maxBytes: UInt64) -> String? {
-        guard let fh = FileHandle(forReadingAtPath: path) else { return nil }
-        defer { fh.closeFile() }
-
-        let fileSize = fh.seekToEndOfFile()
-        guard fileSize > 0 else { return "" }
-
-        let readSize = min(fileSize, maxBytes)
-        fh.seek(toFileOffset: fileSize - readSize)
-        let data = fh.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)
+        SessionProviderSupport.readRecentJsonlEntries(path: path, limit: limit, maxBytes: maxBytes)
     }
 
     private func decodeDirName(_ encoded: String) -> String {
@@ -347,70 +293,14 @@ private final class ClaudeProjectSessionProvider: CodingSessionProvider {
     }
 
     private func extractText(from raw: Any?) -> String? {
-        sanitizeTaskText(extractRawText(from: raw))
-    }
-
-    private func extractRawText(from raw: Any?) -> String? {
-        if let text = raw as? String {
-            return text
-        }
-
-        if let dict = raw as? [String: Any] {
-            if let text = dict["text"] as? String {
-                return text
-            }
-            if let content = dict["content"] {
-                return extractRawText(from: content)
-            }
-            if let message = dict["message"] {
-                return extractRawText(from: message)
-            }
-        }
-
-        if let array = raw as? [Any] {
-            let text = array.compactMap { item -> String? in
-                if let string = item as? String {
-                    return string
-                }
-                if let dict = item as? [String: Any] {
-                    return extractRawText(from: dict["text"] ?? dict["content"] ?? dict["message"])
-                }
-                return nil
-            }.joined(separator: " ")
-            return text
-        }
-
-        return nil
+        SessionProviderSupport.extractText(from: raw)
     }
 
     private func sanitizeTaskText(_ raw: String?) -> String? {
-        guard let raw else { return nil }
-        let squashed = raw
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\r", with: " ")
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !squashed.isEmpty else { return nil }
-        guard squashed.count > 120 else { return squashed }
-        return String(squashed.prefix(117)) + "..."
+        SessionProviderSupport.sanitizeTaskText(raw)
     }
 
-    private static let isoFormatterFractional: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static let isoFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
-
     private func parseISO(_ string: String) -> Date? {
-        if let date = Self.isoFormatterFractional.date(from: string) { return date }
-        return Self.isoFormatter.date(from: string)
+        SessionProviderSupport.parseISO(string)
     }
 }
