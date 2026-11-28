@@ -21,7 +21,14 @@ if [ -z "${SDKROOT:-}" ]; then
 fi
 
 echo "Building Tachi (release)..."
-swift build -c release 2>&1
+# SwiftPM 6.4+ defaults to the swiftbuild build system, which can fail to
+# initialize on some CLT/SDK combinations ("Unknown error parsing property
+# list"). Fall back to the legacy native build system when that happens.
+# Remove this fallback once swiftbuild works here, since native is deprecated.
+if ! swift build -c release 2>&1; then
+    echo "Default build system failed; retrying with --build-system native..."
+    swift build -c release --build-system native 2>&1
+fi
 
 EXEC=".build/release/Tachi"
 APP_BUNDLE="Tachi.app"
