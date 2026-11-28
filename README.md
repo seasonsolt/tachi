@@ -5,88 +5,109 @@
 </p>
 
 <p align="center">
-  <strong>See your AI coding sessions and token spend, right in the menu bar.</strong>
+  <strong>Stay in Vibe Coding flow. Delegate everything else to Tachi.</strong>
 </p>
 
 <p align="center">
-  <a href="https://github.com/seasonsolt/e-acc/releases/latest">Download</a>
+  <a href="https://github.com/seasonsolt/tachi/releases/latest">Download</a>
   ·
-  <a href="#what-you-see">Features</a>
+  <a href="#what-tachi-does">Features</a>
+  ·
+  <a href="#delegation-skills--safety-tiers">Delegation</a>
   ·
   <a href="#private-by-design">Privacy</a>
   ·
   <a href="#install">Install</a>
 </p>
 
-Tachi is a small macOS menu bar app that shows your live AI-coding sessions and token spend — Claude Code, Codex, OpenCode, and more. It reads the local files those tools already write, so there is no account to create, no API key to paste, and nothing leaves your Mac.
+Tachi is a native macOS coding companion and local-first delegation co-pilot for developers running multiple AI coding agents at once — **Antigravity (`agy`)**, **Claude Code**, **Codex**, **OpenCode**, and more.
 
-It is for people who live inside coding agents and want a quick pulse on what is running, without opening yet another dashboard.
+It watches your active sessions without getting in the way, alerts you only when an agent is blocked or looping on errors, and lets you fire off side quests from anywhere via **`⌥Space`** (or by clicking / dropping files onto the floating pet) using the local CLIs you already have logged in — no extra account, no API keys required.
 
 <p align="center">
-  <img src="docs/assets/tachi-panel.png" width="360" alt="Tachi menu bar panel with a live Claude Code usage card and a Codex quota card">
+  <img src="docs/assets/tachi-panel.png" width="360" alt="Tachi menu bar control center">
 </p>
 
 ## Supported tools
 
-Tachi picks up active sessions from the tools you already run, no setup:
+Tachi discovers active sessions directly from the local files these tools already write — zero configuration:
 
-| Tool | Read from |
+| Tool | Local source |
 | --- | --- |
-| Claude Code | `~/.claude` session transcripts |
-| Codex | `~/.codex` sessions + quota |
+| Antigravity (`agy` CLI & app) | `~/.gemini/antigravity-cli/conversation_summaries.db` (+ `history.jsonl` fallback) |
+| Claude Code | `~/.claude` session transcripts & PID registry |
+| Codex & ChatGPT app | `~/.codex` sessions + `app-server` quota |
 | OpenCode | local session database |
-| Claude Design | the Claude desktop app |
+| Claude Design | Claude desktop app |
 | Pencil | running app |
 
-## What You See
+## What Tachi Does
 
-- **Live sessions in the menu bar.** A compact readout in the menu bar, and a click-away panel listing what is running, waiting, or idle across every supported tool.
-- **Real Claude Code usage.** Today / this week / this month cost and tokens, broken down per model (Opus, Sonnet, Haiku, …). It is computed locally from your own transcripts — the same approach as [`ccusage`](https://github.com/ryoppippi/ccusage) — so the numbers are yours, not an estimate, and no key is involved.
-- **Codex quota at a glance.** Your 5-hour and weekly windows with percent left and reset times.
-- **A desktop companion.** A small pet floats on your second monitor and reacts to how hard you are working — the more sessions running in parallel, the livelier it gets. Hover it to peek at the active task list; drag it anywhere. Four themes, each with its own companion.
+- **Active Sentinel & Smart Jump.** Detects when an agent is waiting for tool approval, asking a clarifying question, or stuck in a repeated error loop — not just whether a process is alive. Clicking any session jumps straight to its app, and focuses the exact **iTerm2** or **Terminal.app** tab by TTY / project name.
+- **Global Quick Delegate (`⌥Space`).** A Spotlight-style floating command bar (hotkey customizable in Preferences) plus click-to-delegate and drag-and-drop on the floating pet. Auto-anchors to your active project, supports optional on-device voice dictation, and returns keyboard focus to your editor the instant you press Return or Esc.
+- **Persistent Completed Inbox & Local Memory.** Finished sessions and background delegations stay in `~/.eacc/inbox.json` with diff stats, inline expandable details, and 1-click actions (`Wrap`, `Retry`, `Merge Branch`, `Confirm Commit`, `Copy PR`), while automatically logging to `~/.eacc/memory/daily/YYYY-MM-DD.md`.
+- **Native Flow Shield.** Built-in 25 / 50 / 90-minute focus timer (also controllable via `/focus 50` or `/focus stop`), procedural `AVAudioEngine` ambient soundscapes (**Warm Rain** & **A-Minor Drone**, zero bundled audio assets), calm batching of routine notifications during focus blocks, and optional Apple Shortcuts sync (`Tachi Focus On` / `Tachi Focus Off`).
+- **Usage, Quota & Budget Autopilot.** Local incremental Claude Code spend & per-model breakdown (cached by `(path, mtime, size)`), Codex 5h/7d quota & reset credits, proactive guardrails for daily budget caps / 5-minute runaway spend spikes / low Codex quota, and a 1-click **Daily Vibe Digest** Markdown report.
+- **Four themes, floating pet & optional second-monitor altar.** Choose from **Laughing Man** (`cyber`), **Digital Rain** (`matrix`), **Folded Signal** (`amber`), and **Monolith** (`void`). Hover the pet for a crisp obsidian/alabaster live list; drag it anywhere (position persists across restarts); optionally mirror sessions, tokens/sec, and focus state onto [`eacc-screen`](eacc-screen) over `ws://127.0.0.1:3666`.
 
 <p align="center">
-  <img src="docs/assets/tachi-companion.png" width="320" alt="The Tachi desktop companion: a glass bubble of active sessions above the pet">
+  <img src="docs/assets/tachi-companion.png" width="320" alt="The Tachi desktop companion floating over the workspace">
 </p>
+
+## Delegation Skills & Safety Tiers
+
+Delegations run through your local logged-in CLI (**default: `agy`**, with automatic discovery and per-task switching for `claude` and `codex`):
+
+| Skill | Shortcuts / Examples | Safety tier |
+| --- | --- | --- |
+| **Capture Idea** | `/todo`, `/idea`, *"记一下…"* | **Tier 0 · Instant local** — writes straight to Inbox & daily Markdown log. |
+| **Sidekick Research** | `/research`, `/ask`, drop error logs/URLs | **Tier 0 · Read-only** — runs in `plan` / `read-only` mode; never edits files or pollutes your main session. |
+| **Background Dispatch** | `/dispatch`, `/fix`, *"后台修…"* | **Tier 1 · Isolated worktree** — creates `~/.eacc/worktrees/` on branch `tachi/<slug>-<id>`; never touches `HEAD` or commits. Merge or discard in 1 click from Inbox. |
+| **Housekeeping** | `/wrap`, `/pr`, `/commit`, or **Wrap** button | **Tier 2 · Draft-only** — inspects `git status`/`diff` read-only and drafts Commit + PR copy; only commits after explicit **Confirm Commit**. |
+| **Build & CI Watcher** | `/watch swift build`, `/ci`, *"盯一下 CI"* | **Tier 0 · Watcher** — monitors local commands or GitHub Actions via `gh`; silent on green, auto-diagnoses failures with a 1-click link. |
 
 ## Private by Design
 
 <p align="center">
-  <img src="docs/assets/tachi-local-flow.svg" width="620" alt="Claude Code and Codex local traces both flow into Tachi, staying on your Mac">
+  <img src="docs/assets/tachi-local-flow.svg" width="620" alt="Local session traces flow into Tachi and stay on your Mac">
 </p>
 
-Tachi is local-first, on purpose:
-
-- It reads only the standard session files the tools already keep on disk. Nothing is uploaded, and there is no telemetry.
-- No account and no API key are needed for session tracking or usage — it is all derived from local data.
-- The local link the app uses is bound to loopback, so it is not reachable from your network.
-- Open source, free, and a native Swift app. Requires macOS 14 (Sonoma) or later.
+- **Local-first by default.** Session tracking, Claude usage, Completed Inbox (`~/.eacc/inbox.json`), delegation logs (`~/.eacc/delegations/`), and daily memory (`~/.eacc/memory/daily/`) stay 100% on your Mac. No account and no telemetry.
+- **Zero extra API keys.** Background tasks reuse the local `agy`, `claude`, or `codex` CLI you are already authenticated with.
+- **Explicit network & permission boundaries.** The optional Codex Reset Credits check can be toggled off in Preferences (`Fetch Codex Reset Credits`). Speech/Microphone permissions are never requested unless you click the microphone button in Quick Delegate.
+- **Loopback-only bridge.** The WebSocket server for `eacc-screen` binds to localhost (`3666`).
+- **Native SwiftUI app.** Free, open source, requires macOS 14 (Sonoma) or later.
 
 ## Install
 
-Grab the latest DMG:
+### Build from source (recommended for v2.0)
 
-**[⬇ Download the latest release](https://github.com/seasonsolt/e-acc/releases/latest)**
+```bash
+cd eacc-panel
+./build.sh
+open /Applications/Tachi.app
+```
+
+> Pass `--no-install` to build `eacc-panel/Tachi.app` without copying to `/Applications`. Set `CODESIGN_IDENTITY` (and optionally `NOTARY_PROFILE`) for Developer ID Hardened Runtime signing & notarization.
+
+### Prebuilt release
+
+**[⬇ Download the latest release](https://github.com/seasonsolt/tachi/releases/latest)**
 
 1. Open `Tachi-<version>.dmg` and drag **Tachi.app** onto **Applications**.
-2. Clear the download quarantine once (below), then launch Tachi — it lives in the menu bar.
-
-### First launch: "Apple cannot verify Tachi"
-
-Tachi is ad-hoc signed (there is no paid Apple Developer ID yet), so macOS blocks it the first time with *"Apple cannot verify 'Tachi' is free of malware."* On macOS 15 (Sequoia) that dialog no longer has an **Open** button, so use one of these one-time fixes:
+2. Because community builds are ad-hoc signed, clear the download quarantine once before first launch:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Tachi.app
 ```
 
-Then double-click Tachi — it opens normally from then on. (Or: try to open it once, then **System Settings → Privacy & Security → Open Anyway**.)
-
-This is expected for any unsigned app. A fully frictionless install needs Developer ID signing and notarization, which is on the roadmap.
-
-## Status
-
-Early release, in active use. Session tracking and the Claude/Codex usage cards work today; the current build is unsigned. Next up is a signed, notarized release for a one-click install.
+Then launch Tachi — press `⌥Space` anywhere or click the menu bar icon to start.
 
 ## For Builders
 
-This is a monorepo. The macOS app is in [`eacc-panel`](eacc-panel) (Swift); a companion web screen and CLI live in [`eacc-screen`](eacc-screen). Start with `eacc-panel` to understand the product; see the in-repo docs for implementation details.
+This repository is a monorepo:
+
+- [`eacc-panel`](eacc-panel) — Native macOS SwiftUI / SwiftPM app (**Tachi**, primary product).
+- [`eacc-screen`](eacc-screen) — Optional second-monitor ambient web altar & CLI (`pnpm` TypeScript monorepo).
+- [`docs/PRD-v2.md`](docs/PRD-v2.md) — Tachi v2.0 product requirements, safety tiers, and roadmap.
+- [`AGENTS.md`](AGENTS.md) & [`CONTEXT.md`](CONTEXT.md) — Architecture conventions, build/test commands, and visual design glossary.
